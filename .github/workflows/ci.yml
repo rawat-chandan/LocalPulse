@@ -47,4 +47,6 @@ jobs:
       - run: for name in JWT_SECRET PHONE_PEPPER DATABASE_PASSWORD; do echo "$name=$(openssl rand -hex 32)" >> .env; done
       - run: docker compose -f compose.showcase.yml up -d --build
       - run: curl -k --retry 30 --retry-delay 2 --retry-all-errors -fsS https://localhost/api/config | grep '"guests":true'
-      - run: curl -kfsS -o /dev/null -X POST -H 'Origin: https://localhost' https://localhost/api/auth/guest
+      - name: A guest can sign in from the page itself
+        run: |
+          curl -kfsS -o /dev/null -X POST -H 'Origin: https://localhost' https://localhost/api/auth/guest
