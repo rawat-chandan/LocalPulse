@@ -160,6 +160,9 @@ export type Me = {
   history: { reportId: string; outcome: 'CORRECT' | 'WRONG'; amount: number; at: string }[];
 };
 
+/** Empty when the API is on the same site as this page. */
+export const API = import.meta.env.VITE_API_URL ?? '';
+
 const TOKEN_KEY = 'localpulse.token';
 
 export const session = {
@@ -179,7 +182,7 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
   const token = session.get();
   if (token && !path.startsWith('/api/auth')) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  const request = fetch(path, {
+  const request = fetch(API + path, {
     method: body === undefined ? 'GET' : 'POST',
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -202,7 +205,7 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 }
 
 export const api = {
-  config: () => call<{ demo: boolean }>('/api/config'),
+  config: () => call<{ demo: boolean; guests: boolean }>('/api/config'),
   lines: () => call<Line[]>('/api/lines'),
   departures: (line: string, station: string) => call<Departure[]>(`/api/stations/${station}/departures?line=${line}`),
   lastTrains: (line: string, station: string) => call<Departure[]>(`/api/stations/${station}/last-trains?line=${line}`),
@@ -226,6 +229,7 @@ export const api = {
   platformChanges: (line: string, station: string) => call<PlatformChange[]>(`/api/stations/${station}/platform-changes?line=${line}`),
   addCrowd: (body: object) => call<TrainCrowd>('/api/crowd', body),
   requestOtp: (phone: string) => call<{ sent: boolean; demoCode?: string }>('/api/auth/otp', { phone }),
+  guest: () => call<{ token: string }>('/api/auth/guest', {}),
   verifyOtp: (phone: string, code: string) => call<{ token: string }>('/api/auth/verify', { phone, code }),
   badges: () => call<BadgeProgress[]>('/api/me/badges'),
   leaderboard: () => call<Leaderboard>('/api/leaderboard'),

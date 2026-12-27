@@ -141,6 +141,7 @@ abstract class IntegrationTest {
         }
 
         @Bean
+        @Primary
         Inbox inbox() {
             return new Inbox();
         }

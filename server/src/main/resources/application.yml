@@ -36,6 +36,9 @@ localpulse:
     otp-ttl: 5m
     # Comma-separated phone numbers in +91 format. Moderators are the first trusted accounts.
     moderator-phones: ${MODERATOR_PHONES:}
+  web:
+    # Comma-separated, only when the frontend is on another site, for example https://name.github.io
+    origins: ${WEB_ORIGINS:}
   trust:
     new-account-weight: 0.02
     confidence-constant: 8
@@ -70,3 +73,16 @@ localpulse:
     jwt-secret: demo-only-secret-demo-only-secret-demo
     phone-pepper: demo-only-pepper
     moderator-phones: "+919000000001"
+
+---
+# Public showcase: sample activity and guests, no phone numbers, no moderator. Needs its own JWT_SECRET and PHONE_PEPPER.
+spring:
+  config:
+    activate:
+      on-profile: showcase
+server:
+  # It runs behind a proxy, and the limits per visitor need the visitor's address.
+  forward-headers-strategy: native
+localpulse:
+  auth:
+    moderator-phones: ""

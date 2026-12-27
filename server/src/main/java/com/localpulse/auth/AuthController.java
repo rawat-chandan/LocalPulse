@@ -2,6 +2,8 @@ package com.localpulse.auth;
 
 import java.util.Map;
 
+import com.localpulse.common.ApiException;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -23,12 +25,18 @@ class AuthController {
     private final AccountService accounts;
     private final TokenService tokens;
     private final boolean demo;
+    private final boolean showcase;
 
     AuthController(OtpService otp, AccountService accounts, TokenService tokens, Environment environment) {
         this.otp = otp;
         this.accounts = accounts;
         this.tokens = tokens;
         this.demo = environment.acceptsProfiles(Profiles.of("demo"));
+        this.showcase = environment.acceptsProfiles(Profiles.of("showcase"));
+        if (demo && showcase) {
+            // Demo secrets are public and demo codes are shown on screen.
+            throw new IllegalStateException("Use the demo profile at home or the showcase profile online, never both.");
+        }
     }
 
     record OtpRequest(@NotNull @Pattern(regexp = INDIAN_MOBILE, message = "must look like +919876543210") String phone) {
@@ -43,11 +51,14 @@ class AuthController {
 
     @GetMapping("/api/config")
     Map<String, Object> config() {
-        return Map.of("demo", demo);
+        return Map.of("demo", demo || showcase, "guests", showcase);
     }
 
     @PostMapping("/api/auth/otp")
     Map<String, Object> requestOtp(@Valid @RequestBody OtpRequest body, HttpServletRequest request) {
+        if (showcase) {
+            throw ApiException.badRequest("This is a showcase. Continue as a guest instead.");
+        }
         String code = otp.issue(body.phone(), request.getRemoteAddr());
         return demo ? Map.of("sent", true, "demoCode", code) : Map.of("sent", true);
     }

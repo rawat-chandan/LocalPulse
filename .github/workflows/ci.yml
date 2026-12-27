@@ -39,3 +39,11 @@ jobs:
       - run: docker compose up -d --build
       - run: curl --retry 30 --retry-delay 2 --retry-all-errors -fsS http://localhost:8080/actuator/health
       - run: docker compose exec -T app wget -qO- http://ml:8000/model
+  showcase:
+    runs-on: ubuntu-latest
+    env: { SITE: localhost }
+    steps:
+      - uses: actions/checkout@v5
+      - run: for name in JWT_SECRET PHONE_PEPPER DATABASE_PASSWORD; do echo "$name=$(openssl rand -hex 32)" >> .env; done
+      - run: docker compose -f compose.showcase.yml up -d --build
+      - run: curl -k --retry 30 --retry-delay 2 --retry-all-errors -fsS https://localhost/api/config | grep '"guests":true'

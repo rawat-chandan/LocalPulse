@@ -33,10 +33,11 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Made-up commuters and reports, so a fresh demo has something to show. Goes through the real services. */
 @Component
-@Profile("demo")
+@Profile("demo | showcase")
 class DemoData {
 
     private final UserRepository users;
@@ -113,6 +114,12 @@ class DemoData {
                                 new NewReading(train.serviceId(), "dadar", coach, levels[coach - 1], at(dadar)));
                     }
                 });
+    }
+
+    /** Empties everything people wrote. The network and the timetable stay. */
+    @Transactional
+    public void clear() {
+        jdbc.sql("truncate app_user, report cascade").update();
     }
 
     /** A made-up month of results, so the leaderboard is not empty. */
