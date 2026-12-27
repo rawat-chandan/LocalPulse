@@ -26,6 +26,7 @@ public class Report {
     private Integer platform;
     private Integer delayMinutes;
     private String note;
+    private Integer waterLevel;
     private String claimKey;
     @Enumerated(EnumType.STRING)
     private ReportStatus status;
@@ -38,6 +39,7 @@ public class Report {
     private Instant createdAt;
     private Instant expiresAt;
     private Instant settledAt;
+    private Instant clearedAt;
 
     protected Report() {
     }
@@ -51,6 +53,7 @@ public class Report {
         this.platform = input.platform();
         this.delayMinutes = input.delayMinutes();
         this.note = input.note() == null || input.note().isBlank() ? null : input.note().strip();
+        this.waterLevel = input.waterLevel();
         this.claimKey = claimKey;
         this.status = ReportStatus.UNVERIFIED;
         this.scheduleCheck = scheduleCheck;
@@ -72,8 +75,9 @@ public class Report {
         }
     }
 
-    void clear() {
+    void clear(Instant now) {
         status = ReportStatus.CLEARED;
+        clearedAt = now;
     }
 
     void flagBurst(boolean confirm, boolean deny) {
@@ -116,6 +120,10 @@ public class Report {
 
     public String getNote() {
         return note;
+    }
+
+    public Integer getWaterLevel() {
+        return waterLevel;
     }
 
     public ReportStatus getStatus() {

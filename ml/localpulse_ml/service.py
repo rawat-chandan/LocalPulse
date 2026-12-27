@@ -29,6 +29,8 @@ class Train(BaseModel):
     weekday: Annotated[int, Field(ge=0, le=6)]
     report_weight: Annotated[float, Field(ge=0)] = 0
     report_minutes: Annotated[float, Field(ge=0, le=240)] | None = None
+    water_level: Annotated[int, Field(ge=0, le=3)] = 0
+    water_km: Annotated[float, Field(ge=0, le=200)] | None = None
 
 
 class Request(BaseModel):

@@ -5,6 +5,7 @@ import java.time.Duration;
 /** How serious each kind of report is, and how long it stays relevant. */
 public enum ReportType {
     MEGA_BLOCK(1.0, Duration.ofHours(6), false),
+    WATERLOGGING(0.95, Duration.ofHours(3), false),
     CANCELLED(0.9, Duration.ofMinutes(60), true),
     TRAIN_NOT_ARRIVED(0.8, Duration.ofMinutes(45), true),
     DELAY(0.7, Duration.ofMinutes(45), true),

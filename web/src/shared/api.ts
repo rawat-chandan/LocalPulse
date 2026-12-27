@@ -3,7 +3,7 @@ export type Line = { id: string; name: string; color: string; stations: Station[
 export type Departure = { serviceId: string; direction: 'UP' | 'DOWN'; destination: string; cars: number; minute: number };
 export type Position = { lat: number; lon: number; accuracyM: number };
 export type ReportType =
-  | 'DELAY' | 'TRAIN_NOT_ARRIVED' | 'CANCELLED' | 'MEGA_BLOCK' | 'PLATFORM_ISSUE' | 'PLATFORM_CHANGE' | 'OTHER';
+  | 'DELAY' | 'TRAIN_NOT_ARRIVED' | 'CANCELLED' | 'MEGA_BLOCK' | 'PLATFORM_ISSUE' | 'PLATFORM_CHANGE' | 'WATERLOGGING' | 'OTHER';
 export type LocationResult = 'NEAR' | 'NO_LOCATION' | 'LOW_ACCURACY' | 'TOO_FAR' | 'IMPOSSIBLE_TRAVEL';
 export type Stance = 'CONFIRM' | 'DENY';
 export type Report = {
@@ -14,6 +14,7 @@ export type Report = {
   platform: number | null;
   delayMinutes: number | null;
   note: string | null;
+  waterLevel: number | null;
   status: 'UNVERIFIED' | 'DISPUTED' | 'VERIFIED' | 'REJECTED' | 'CLEARED';
   credibility: number;
   confirmations: number;
@@ -68,14 +69,19 @@ export type Suggestion = {
   crowdKnown: boolean;
   exits: { id: string; name: string; coach: number }[];
 };
-export type Reason = 'PLACE' | 'TIME' | 'REPORTS' | 'RAIN';
+export type Reason = 'PLACE' | 'TIME' | 'REPORTS' | 'RAIN' | 'WATER';
 export type Forecast = { serviceId: string; minutes: number; upper: number; reasons: Record<Reason, number> };
 export type Forecasts = {
   available: boolean;
   madeUp: boolean;
   modelError: number;
   baselineError: number;
+  rainMm: number | null;
   trains: Forecast[];
+};
+export type LineWater = {
+  spots: { reportId: string; stationId: string; level: number; confirmed: boolean; since: string }[];
+  mayStop: string[];
 };
 export type BadgeId = 'FIRST_RIGHT' | 'FIVE_IN_A_ROW' | 'FAKE_SPOTTER' | 'LINE_REGULAR' | 'TEN_RIGHT' | 'FIFTY_RIGHT';
 export type BadgeProgress = { badge: BadgeId; have: number; needed: number; earned: boolean };
@@ -147,6 +153,7 @@ export const api = {
   lines: () => call<Line[]>('/api/lines'),
   departures: (line: string, station: string) => call<Departure[]>(`/api/stations/${station}/departures?line=${line}`),
   delays: (line: string, station: string) => call<Forecasts>(`/api/stations/${station}/delays?line=${line}`),
+  water: (line: string) => call<LineWater>(`/api/lines/${line}/water`),
   reports: (line: string, station: string) => call<Report[]>(`/api/reports?line=${line}&station=${station}`),
   lineReports: (line: string) => call<Report[]>(`/api/reports?line=${line}`),
   why: (id: string) => call<Explanation>(`/api/reports/${id}/why`),

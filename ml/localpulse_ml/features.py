@@ -27,6 +27,10 @@ class Moment:
     """Delay those reports claim, averaged by trust."""
     rain_mm: float | None = None
     """Rain during this hour."""
+    water_level: int = 0
+    """Worst confirmed water on the line: 0 none, 3 trains cannot pass."""
+    water_km: float | None = None
+    """Distance from the station to that water."""
 
 
 NAMES = (
@@ -38,6 +42,8 @@ NAMES = (
     "report_weight",
     "report_minutes",
     "rain_mm",
+    "water_level",
+    "water_km",
 )
 
 # What the app calls each input when it explains a forecast.
@@ -46,6 +52,7 @@ REASONS = {
     "TIME": ("minute", "weekday"),
     "REPORTS": ("report_weight", "report_minutes"),
     "RAIN": ("rain_mm",),
+    "WATER": ("water_level", "water_km"),
 }
 
 
@@ -64,6 +71,8 @@ def matrix(moments: Iterable[Moment]) -> np.ndarray:
             moment.report_weight,
             _known(moment.report_minutes),
             _known(moment.rain_mm),
+            moment.water_level,
+            _known(moment.water_km),
         ]
         for moment in moments
     ]

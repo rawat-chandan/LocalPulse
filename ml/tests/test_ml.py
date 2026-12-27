@@ -34,17 +34,21 @@ def test_model_beats_the_usual_delay(model):
 
 
 def test_forecast_reacts_the_right_way(model):
-    quiet, rush, rain, reported = model.predict(
+    quiet, rush, rain, reported, near_water, far_from_water = model.predict(
         [
             QUIET,
             replace(QUIET, minute=540),
             replace(QUIET, rain_mm=20.0),
             replace(QUIET, report_weight=2.0, report_minutes=25.0),
+            replace(QUIET, water_level=3, water_km=1.0),
+            replace(QUIET, water_level=3, water_km=45.0),
         ]
     )
     assert rush.minutes > quiet.minutes + 2
     assert rain.minutes > quiet.minutes + 2
     assert reported.minutes > quiet.minutes + 5
+    assert near_water.minutes > far_from_water.minutes + 3
+    assert max(near_water.reasons, key=near_water.reasons.get) == "WATER"
     assert max(reported.reasons, key=reported.reasons.get) == "REPORTS"
     assert all(item.upper >= item.minutes >= 0 for item in (quiet, rush, rain, reported))
 

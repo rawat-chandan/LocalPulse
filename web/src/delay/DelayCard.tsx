@@ -3,6 +3,7 @@ import type { Forecasts, Reason } from '../shared/api';
 const REASONS: Record<Reason, string> = {
   TIME: 'Time and day',
   RAIN: 'Rain',
+  WATER: 'Water on the line',
   REPORTS: 'Reports in the last 15 min',
   PLACE: 'Line and station',
 };
@@ -36,7 +37,8 @@ export function DelayCard({ forecasts, serviceId }: { forecasts: Forecasts; serv
           ))}
         </ul>
         <p className="meta">
-          Compared with an average train. Rain data by Open-Meteo.com. On {forecasts.madeUp ? 'made-up ' : ''}days it had not seen, the model missed by {forecasts.modelError} min
+          Compared with an average train.
+          {forecasts.rainMm === null ? ' Rain is not known right now.' : ` Rain this hour: ${forecasts.rainMm} mm.`} Rain data by Open-Meteo.com. On {forecasts.madeUp ? 'made-up ' : ''}days it had not seen, the model missed by {forecasts.modelError} min
           on average. Assuming the usual delay for that hour missed by {forecasts.baselineError} min.
         </p>
       </details>
