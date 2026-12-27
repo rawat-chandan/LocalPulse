@@ -58,7 +58,7 @@ select, input:not([type='checkbox']), textarea {
 .board li button, .board > p { font: 800 1.2rem/1.2 'Doto Variable', monospace; }
 .board > p { padding: 10px 12px; }
 .board li button { display: grid; grid-template-columns: 4.2em 1fr auto; width: 100%; align-items: center; background: none; border: 0; padding: 0 12px; color: inherit; text-align: left; text-transform: uppercase; }
-.board .to { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board .to { overflow: hidden; margin-right: 10px; white-space: nowrap; }
 .board li:nth-child(n + 2) button { min-height: 36px; opacity: 0.8; }
 .board small { display: block; padding: 2px 12px 0; color: #b9b4a6; font-size: 0.8rem; }
 
