@@ -45,6 +45,22 @@ export type Explanation = {
 };
 export type Coach = { position: number; kind: 'GENERAL' | 'LADIES' | 'FIRST'; level: number | null; readings: number; reliable: boolean };
 export type TrainCrowd = { serviceId: string; destination: string; coaches: Coach[]; emptiest: number | null };
+export type LostKind = 'LOST' | 'FOUND';
+export type LostCategory = 'BAG' | 'PHONE' | 'WALLET' | 'DOCUMENTS' | 'KEYS' | 'UMBRELLA' | 'OTHER';
+export type LostItem = {
+  id: string;
+  kind: LostKind;
+  category: LostCategory;
+  stationId: string;
+  coach: number | null;
+  happenedOn: string;
+  description: string;
+  createdAt: string;
+  mine: boolean;
+  messages: number;
+  matches: number;
+};
+export type Chat = { id: string; messages: { mine: boolean; body: string; at: string }[] };
 export type SosKind = 'COMING' | 'CALLED';
 export type SosAlert = {
   id: string;
@@ -99,7 +115,8 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
       response.status === 401 ? 'Please sign in again.' : problem?.detail ?? 'Something went wrong. Please try again.',
     );
   }
-  return response.json();
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 export const api = {
@@ -116,6 +133,11 @@ export const api = {
   addCrowd: (body: object) => call<TrainCrowd>('/api/crowd', body),
   requestOtp: (phone: string) => call<{ sent: boolean; demoCode?: string }>('/api/auth/otp', { phone }),
   verifyOtp: (phone: string, code: string) => call<{ token: string }>('/api/auth/verify', { phone, code }),
+  lost: (line: string) => call<LostItem[]>(`/api/lost?line=${line}`),
+  postLost: (body: object) => call<LostItem>('/api/lost', body),
+  returned: (id: string) => call<void>(`/api/lost/${id}/returned`, {}),
+  chats: (id: string) => call<Chat[]>(`/api/lost/${id}/chats`),
+  write: (id: string, body: string, chatId: string | null) => call<Chat[]>(`/api/lost/${id}/messages`, { body, chatId }),
   sos: (station: string) => call<SosAlert[]>(`/api/sos?station=${station}`),
   raiseSos: (body: object) => call<SosAlert>('/api/sos', body),
   respondSos: (id: string, kind: SosKind, position: Position | null) =>

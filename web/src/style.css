@@ -219,3 +219,20 @@ legend { padding: 0; margin-bottom: 4px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.post-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.post-buttons button { display: grid; justify-items: start; align-content: center; min-height: 72px; padding: 10px 14px; background: var(--card); border: 1px solid var(--border); border-left: 6px solid #2f6fed; border-radius: 10px; text-align: left; line-height: 1.25; }
+.post-buttons button:first-child { border-left-color: var(--sign); }
+.post-buttons span { color: var(--muted); font-size: 0.85rem; }
+.filter { margin-bottom: 12px; }
+.report.found { --tint: #2f6fed; --on-tint: #fff; }
+.tag { align-self: start; border-radius: 4px; padding: 0 8px; font-size: 0.85rem; font-weight: 600; background: var(--tint, var(--sign)); color: var(--on-tint, var(--ink)); }
+.votes button:only-child { grid-column: 1 / -1; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.chat { display: grid; gap: 10px; margin: 10px 0 14px; }
+.chat ul { display: grid; gap: 6px; max-height: 40dvh; overflow-y: auto; }
+.chat li { justify-self: start; max-width: 85%; background: var(--card); border: 1px solid var(--border); border-radius: 4px 12px 12px 12px; padding: 8px 12px; overflow-wrap: anywhere; }
+.chat li.me { justify-self: end; background: var(--sign); color: var(--ink); border-color: transparent; border-radius: 12px 4px 12px 12px; }
+.chat small { display: block; font-size: 0.75rem; opacity: 0.8; }
+.chat form { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 0; }
+.chat .primary { min-height: 44px; }
