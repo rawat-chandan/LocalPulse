@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { api, type BadgeId, type BadgeProgress } from '../api';
-import { Icon, type IconName } from '../icons';
+import { api, type BadgeId, type BadgeProgress } from '../shared/api';
+import { Icon, type IconName } from '../shared/icons';
 
 const BADGES: Record<BadgeId, { name: string; how: string; icon: IconName }> = {
   FIRST_RIGHT: { name: 'First catch', how: 'Be right once', icon: 'flag' },

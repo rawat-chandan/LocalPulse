@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ApiError, api, locate, session, type Departure, type Line, type Me, type Position, type Report, type SosAlert, type Station } from './api';
-import { Board } from './Board';
-import { Feed } from './Feed';
-import { Icon } from './icons';
-import { Lost } from './Lost';
-import { LineMap } from './LineMap';
-import { ReportForm } from './ReportForm';
-import { SignIn } from './SignIn';
-import { SosBanner, SosDialog } from './Sos';
-import { Trains } from './Trains';
-import { TrustPanel } from './TrustPanel';
-import { NOT_COUNTED } from './text';
+import { ApiError, api, locate, session, type Departure, type Line, type Me, type Position, type Report, type SosAlert, type Station } from './shared/api';
+import { Board } from './network/Board';
+import { Feed } from './reports/Feed';
+import { Icon } from './shared/icons';
+import { Lost } from './lost/Lost';
+import { LineMap } from './network/LineMap';
+import { ReportForm } from './reports/ReportForm';
+import { SignIn } from './auth/SignIn';
+import { SosBanner, SosDialog } from './sos/Sos';
+import { Trains } from './crowd/Trains';
+import { TrustPanel } from './trust/TrustPanel';
+import { NOT_COUNTED } from './shared/text';
 
 const TABS = [['reports', 'Updates', 'pulse'], ['trains', 'Crowd', 'train'], ['lost', 'Lost', 'bag'], ['trust', 'Trust', 'shield']] as const;
 

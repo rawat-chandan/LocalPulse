@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import type { Departure, ReportType, Station } from './api';
-import { Dialog } from './Dialog';
-import { Icon, TYPE_ICON } from './icons';
-import { REPORT_TYPES, clock } from './text';
+import type { Departure, ReportType, Station } from '../shared/api';
+import { Dialog } from '../shared/Dialog';
+import { Icon, TYPE_ICON } from '../shared/icons';
+import { REPORT_TYPES, clock } from '../shared/text';
 
 type Props = {
   station: Station;

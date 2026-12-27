@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { Line, Report } from './api';
+import type { Line, Report } from '../shared/api';
 
 /** A flagged or unbacked report must not make a station look troubled. */
 function mood(reports: Report[]) {

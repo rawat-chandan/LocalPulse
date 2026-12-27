@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ApiError, api, session } from './api';
-import { Dialog } from './Dialog';
+import { ApiError, api, session } from '../shared/api';
+import { Dialog } from '../shared/Dialog';
 
 const RESEND_AFTER = 30;
 
