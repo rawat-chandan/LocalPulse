@@ -1,0 +1,9 @@
+target/
+node_modules/
+dist/
+server/src/main/resources/static/
+.env
+.idea/
+.vscode/
+*.iml
+.DS_Store

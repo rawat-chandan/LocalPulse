@@ -1,0 +1,67 @@
+spring:
+  application:
+    name: localpulse
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/localpulse}
+    username: ${DATABASE_USER:localpulse}
+    password: ${DATABASE_PASSWORD:localpulse}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  threads:
+    virtual:
+      enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+localpulse:
+  zone: Asia/Kolkata
+  auth:
+    # Both secrets are required. The app refuses to start without them.
+    jwt-secret: ${JWT_SECRET:}
+    phone-pepper: ${PHONE_PEPPER:}
+    token-ttl: 30d
+    otp-ttl: 5m
+    # Comma-separated phone numbers in +91 format. Moderators are the first trusted accounts.
+    moderator-phones: ${MODERATOR_PHONES:}
+  trust:
+    new-account-weight: 0.02
+    confidence-constant: 8
+    wrong-penalty: 2
+    burst-penalty: 3
+    half-life: 90d
+    daily-credit-limit: 3
+    established-weight: 0.1
+  integrity:
+    station-radius-m: 800
+    max-accuracy-m: 1000
+    max-speed-kmh: 120
+    burst-window: 5m
+    burst-accounts: 8
+    burst-new-share: 0.7
+    new-account-cap: 0.3
+    settle-threshold: 1.0
+
+---
+# Demo mode: returns the OTP in the API response and loads sample activity. Never use it in production.
+spring:
+  config:
+    activate:
+      on-profile: demo
+localpulse:
+  auth:
+    jwt-secret: demo-only-secret-demo-only-secret-demo
+    phone-pepper: demo-only-pepper
+    moderator-phones: "+919000000001"
