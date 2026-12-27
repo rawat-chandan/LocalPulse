@@ -7,9 +7,16 @@ services:
       SPRING_PROFILES_ACTIVE: demo
       DATABASE_URL: jdbc:postgresql://db:5432/localpulse
       REDIS_HOST: redis
+      DELAY_MODEL_URL: http://ml:8000
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_started }
+  # Forecasts are optional, so the app does not wait for this one.
+  ml:
+    build: ml
+    environment:
+      TRAINING_DATABASE_URL: postgresql://localpulse:localpulse@db:5432/localpulse
+    volumes: ["model:/model"]
   db:
     image: postgres:18-alpine
     ports: ["127.0.0.1:5432:5432"]
@@ -24,3 +31,5 @@ services:
   redis:
     image: redis:8-alpine
     ports: ["127.0.0.1:6379:6379"]
+volumes:
+  model:

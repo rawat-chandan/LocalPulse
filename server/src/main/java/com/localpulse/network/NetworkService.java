@@ -68,6 +68,12 @@ public class NetworkService {
         }
     }
 
+    /** Distance from the city end of the line. */
+    public double km(String lineId, String stationId) {
+        return jdbc.sql("select km from line_station where line_id = ? and station_id = ?")
+                .params(lineId, stationId).query(Double.class).single();
+    }
+
     public Train train(String id) {
         return jdbc.sql("""
                 select v.id, v.line_id, v.direction, s.name as destination, v.cars
