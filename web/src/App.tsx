@@ -3,6 +3,7 @@ import { ApiError, api, locate, session, type Departure, type Line, type Me, typ
 import { Board } from './Board';
 import { Feed } from './Feed';
 import { Icon } from './icons';
+import { Lost } from './Lost';
 import { LineMap } from './LineMap';
 import { ReportForm } from './ReportForm';
 import { SignIn } from './SignIn';
@@ -11,9 +12,9 @@ import { Trains } from './Trains';
 import { TrustPanel } from './TrustPanel';
 import { NOT_COUNTED } from './text';
 
-const TABS = [['reports', 'Updates', 'pulse'], ['trains', 'Crowd', 'train'], ['trust', 'My trust', 'shield']] as const;
+const TABS = [['reports', 'Updates', 'pulse'], ['trains', 'Crowd', 'train'], ['lost', 'Lost', 'bag'], ['trust', 'Trust', 'shield']] as const;
 
-type Tab = 'reports' | 'trains' | 'trust';
+type Tab = 'reports' | 'trains' | 'lost' | 'trust';
 
 const saved = (key: string, fallback: string) => localStorage.getItem(`localpulse.${key}`) ?? fallback;
 
@@ -77,6 +78,7 @@ export function App() {
     stream.addEventListener('report', refresh);
     stream.addEventListener('crowd', refresh);
     stream.addEventListener('sos', refresh);
+    stream.addEventListener('lost', refresh);
     const timer = setInterval(refresh, 60_000);
     return () => {
       stream.close();
@@ -236,6 +238,10 @@ export function App() {
                 return `Thanks. Coach ${coach} updated.`;
               })}
             />
+          )}
+          {tab === 'lost' && line && station && (
+            <Lost key={lineId} line={line} stationId={stationId} signedIn={signedIn} revision={revision} act={act}
+              onSignIn={() => setDialog('sign-in')} />
           )}
           {tab === 'trust' && (
             <TrustPanel

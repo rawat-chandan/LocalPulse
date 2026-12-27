@@ -1,4 +1,4 @@
-import type { LocationResult, Report, ReportType } from './api';
+import type { LocationResult, LostCategory, Report, ReportType } from './api';
 
 export const REPORT_TYPES: Record<ReportType, string> = {
   DELAY: 'Delay',
@@ -16,6 +16,16 @@ export const STATUS: Record<Report['status'], string> = {
   VERIFIED: 'Confirmed',
   REJECTED: 'Rejected as false',
   CLEARED: 'Over',
+};
+
+export const CATEGORIES: Record<LostCategory, string> = {
+  BAG: 'Bag',
+  PHONE: 'Phone',
+  WALLET: 'Wallet',
+  DOCUMENTS: 'Documents',
+  KEYS: 'Keys',
+  UMBRELLA: 'Umbrella',
+  OTHER: 'Other',
 };
 
 export const LEVELS = ['Seats free', 'Room to stand', 'Packed', 'Cannot board'];
@@ -41,10 +51,16 @@ export function mumbaiMinute() {
   return hour * 60 + minute;
 }
 
+/** Today in Mumbai as yyyy-mm-dd, moved back by some days. */
+export function mumbaiDay(daysAgo = 0) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(Date.now() - daysAgo * 86_400_000);
+}
+
 export function ago(iso: string) {
   const minutes = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));
   if (minutes < 1) return 'just now';
-  return minutes < 60 ? `${minutes} min ago` : `${Math.floor(minutes / 60)} h ago`;
+  if (minutes < 60) return `${minutes} min ago`;
+  return minutes < 2880 ? `${Math.floor(minutes / 60)} h ago` : `${Math.floor(minutes / 1440)} days ago`;
 }
 
 export function title(report: Report) {
