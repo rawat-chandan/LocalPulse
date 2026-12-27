@@ -36,13 +36,13 @@ public class NetworkService {
     public List<Line> lines() {
         Map<String, List<Station>> stations = new LinkedHashMap<>();
         jdbc.sql("""
-                select ls.line_id, s.id, s.name, s.lat, s.lon
+                select ls.line_id, s.id, s.name, s.name_mr, s.lat, s.lon
                 from line_station ls join station s on s.id = ls.station_id order by ls.line_id, ls.seq
                 """)
                 .query(rs -> {
                     stations.computeIfAbsent(rs.getString("line_id"), id -> new ArrayList<>())
-                            .add(new Station(rs.getString("id"), rs.getString("name"), rs.getDouble("lat"),
-                                    rs.getDouble("lon")));
+                            .add(new Station(rs.getString("id"), rs.getString("name"), rs.getString("name_mr"),
+                                    rs.getDouble("lat"), rs.getDouble("lon")));
                 });
         return jdbc.sql("select id, name, color from line order by seq")
                 .query((rs, row) -> new Line(rs.getString("id"), rs.getString("name"), rs.getString("color"),
@@ -51,7 +51,7 @@ public class NetworkService {
     }
 
     public Station station(String id) {
-        return jdbc.sql("select id, name, lat, lon from station where id = ?").param(id)
+        return jdbc.sql("select id, name, name_mr, lat, lon from station where id = ?").param(id)
                 .query(Station.class).optional()
                 .orElseThrow(() -> ApiException.notFound("Unknown station: " + id));
     }
