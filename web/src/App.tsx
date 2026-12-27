@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api, locate, session, type Departure, type Forecasts, type Line, type LineWater, type Me, type Position, type Report, type SosAlert, type Station } from './shared/api';
+import { ReservedCoaches } from './boarding/ReservedCoaches';
 import { Board } from './network/Board';
 import { Feed } from './reports/Feed';
 import { Icon } from './shared/icons';
@@ -13,9 +14,9 @@ import { TrustPanel } from './trust/TrustPanel';
 import { WaterCard } from './water/WaterCard';
 import { NOT_COUNTED } from './shared/text';
 
-const TABS = [['reports', 'Updates', 'pulse'], ['trains', 'Crowd', 'train'], ['lost', 'Lost', 'bag'], ['trust', 'Trust', 'shield']] as const;
+const TABS = [['reports', 'Updates', 'pulse'], ['trains', 'Crowd', 'train'], ['station', 'Station', 'sign'], ['lost', 'Lost', 'bag'], ['trust', 'Trust', 'shield']] as const;
 
-type Tab = 'reports' | 'trains' | 'lost' | 'trust';
+type Tab = 'reports' | 'trains' | 'station' | 'lost' | 'trust';
 
 const DRY: LineWater = { spots: [], mayStop: [] };
 
@@ -251,6 +252,9 @@ export function App() {
                 return `Thanks. Coach ${coach} updated.`;
               })}
             />
+          )}
+          {tab === 'station' && station && (
+            <ReservedCoaches lineId={lineId} stationId={stationId} stationName={station.name} />
           )}
           {tab === 'lost' && line && station && (
             <Lost key={lineId} line={line} stationId={stationId} signedIn={signedIn} revision={revision} act={act}

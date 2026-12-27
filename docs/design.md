@@ -110,6 +110,16 @@ cost = walk / 11 + (level - 1) / 3      plus 1 when the coach is nearly impossib
 - It is a formula, not a model: there are only two inputs, and every answer can be explained in one sentence.
 - Exits are **sample data**. Coaches are counted from the city end, because rakes shuttle without turning round.
 
+## Ladies and disabled coaches
+
+`GET /api/stations/{id}/reserved-coaches?line=` says where these coaches stop on the platform and which exit is closest,
+so nobody has to run along a train that is about to leave. It needs no train, because a rake keeps its order all day.
+Trains do not turn round, so coach 1 is always at the city end.
+
+A ladies coach is a whole coach and lives in `coach_layout`. A disabled compartment is part of a coach, so it has its own
+table, `reserved_compartment`. **Both are sample data.** The only source found is the signs painted on each platform, and
+the app tells people to follow those.
+
 ## Delay forecast
 
 `ml/` is a small Python service with one job: given the next trains at a station, how late will each be? The app calls
