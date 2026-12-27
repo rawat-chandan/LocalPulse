@@ -139,6 +139,21 @@ A ladies coach is a whole coach and lives in `coach_layout`. A disabled compartm
 table, `reserved_compartment`. **Both are sample data.** The only source found is the signs painted on each platform, and
 the app tells people to follow those.
 
+## Fast or slow
+
+`GET /api/journeys?line=&from=&to=` lists the trains still to leave, the one that arrives first on top. A fast train that
+runs late can lose to a slow one that does not, so the delay decides, not the name. The delay comes from the best source
+there is, and the app says which:
+
+1. **Commuters today.** A confirmed report about that train, or a trusted person on board. Someone who says how full
+   coach 4 is must be in it, so the train was at that station at that minute.
+2. **The delay model**, when nobody has said anything.
+3. **The timetable alone**, when the model is off.
+
+A late train is taken to stay as late as it is, which is simple and usually close. Cancelled trains are left out once
+the report is confirmed. The fast trains are sample data like the slow ones: they leave every 20 minutes, skip the small
+stations and run at 45 km/h.
+
 ## Delay forecast
 
 `ml/` is a small Python service with one job: given the next trains at a station, how late will each be? The app calls

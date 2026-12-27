@@ -17,7 +17,7 @@ import { LastTrainBanner, LastTrains } from './lasttrain/LastTrains';
 import { useLastTrain } from './lasttrain/reminder';
 import { NOT_COUNTED } from './shared/text';
 
-const TABS = [['reports', 'Updates', 'pulse'], ['trains', 'Crowd', 'train'], ['station', 'Station', 'sign'], ['lost', 'Lost', 'bag'], ['trust', 'Trust', 'shield']] as const;
+const TABS = [['reports', 'Updates', 'pulse'], ['trains', 'Trains', 'train'], ['station', 'Station', 'sign'], ['lost', 'Lost', 'bag'], ['trust', 'Trust', 'shield']] as const;
 
 type Tab = 'reports' | 'trains' | 'station' | 'lost' | 'trust';
 
@@ -246,6 +246,7 @@ export function App() {
           )}
           {tab === 'trains' && station && (
             <Trains
+              lineId={lineId}
               stations={line?.stations ?? []}
               stationId={stationId}
               departures={departures}

@@ -2,10 +2,14 @@ import { useEffect, useState } from 'react';
 import { api, type Coach, type Departure, type Forecasts, type Station, type Suggestion, type TrainCrowd } from '../shared/api';
 import { Icon } from '../shared/icons';
 import { DelayCard } from '../delay/DelayCard';
+import { FirstThere } from '../journey/FirstThere';
 import { CoachFinder } from './CoachFinder';
 import { LEVELS, clock, mumbaiMinute } from '../shared/text';
 
+const DESTINATION = 'localpulse.destination';
+
 type Props = {
+  lineId: string;
   stations: Station[];
   stationId: string;
   departures: Departure[];
@@ -21,9 +25,16 @@ const KIND = { GENERAL: '', LADIES: 'Ladies', FIRST: 'First' };
 const describe = (coach: Coach) =>
   coach.level === null ? 'No reports yet' : LEVELS[Math.round(coach.level) - 1] + (coach.reliable ? '' : ', unsure');
 
-export function Trains({ stations, stationId, departures, forecasts, revision, picked, onPick, onReading }: Props) {
+/** Stations are listed from the city outwards, and UP trains run towards the city. */
+function goesTo(train: Departure, stations: Station[], from: string, to: string) {
+  const [here, there] = [from, to].map((id) => stations.findIndex((station) => station.id === id));
+  return there >= 0 && here !== there && (train.direction === 'UP') === (there < here);
+}
+
+export function Trains({ lineId, stations, stationId, departures, forecasts, revision, picked, onPick, onReading }: Props) {
   const [crowd, setCrowd] = useState<TrainCrowd | null>(null);
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
+  const [saved, setSaved] = useState(() => localStorage.getItem(DESTINATION) ?? '');
   const [coach, setCoach] = useState<number | null>(null);
   const next = departures.find((train) => train.minute >= mumbaiMinute()) ?? departures.at(-1);
   const serviceId = departures.some((train) => train.serviceId === picked) ? picked : next?.serviceId;
@@ -37,6 +48,8 @@ export function Trains({ stations, stationId, departures, forecasts, revision, p
     };
   }, [serviceId, revision]);
 
+  const destination = stations.find((station) => station.id === saved && station.id !== stationId);
+
   if (!serviceId) return <p className="empty">No more trains today in the sample timetable.</p>;
 
   const train = departures.find((item) => item.serviceId === serviceId);
@@ -44,10 +57,23 @@ export function Trains({ stations, stationId, departures, forecasts, revision, p
   return (
     <>
       <label className="field">
+        Where are you going?
+        <select value={destination?.id ?? ''} onChange={(event) => { setSaved(event.target.value); localStorage.setItem(DESTINATION, event.target.value); }}>
+          <option value="">Pick a station to find your train and coach</option>
+          {stations.filter((station) => station.id !== stationId).map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}
+        </select>
+      </label>
+
+      {destination && (
+        <FirstThere key={`${lineId} ${stationId} ${destination.id}`} lineId={lineId} from={stationId} to={destination.id}
+          toName={destination.name} revision={revision} picked={serviceId} onPick={(id) => { onPick(id); setCoach(null); }} />
+      )}
+
+      <label className="field">
         Train
         <select value={serviceId} onChange={(event) => { onPick(event.target.value); setCoach(null); }}>
           {departures.map((train) => (
-            <option key={train.serviceId} value={train.serviceId}>{clock(train.minute)} to {train.destination}</option>
+            <option key={train.serviceId} value={train.serviceId}>{clock(train.minute)} to {train.destination}{train.fast && ', fast'}</option>
           ))}
         </select>
       </label>
@@ -56,8 +82,8 @@ export function Trains({ stations, stationId, departures, forecasts, revision, p
 
       {crowd && crowd.serviceId === serviceId && (
         <section aria-label="Crowd by coach">
-          {train && (
-            <CoachFinder train={train} stations={stations} stationId={stationId} revision={revision} onSuggest={setSuggestion} />
+          {train && destination && goesTo(train, stations, stationId, destination.id) && (
+            <CoachFinder train={train} stationId={stationId} to={destination.id} revision={revision} onSuggest={setSuggestion} />
           )}
           {!suggestion && (
             <div className={crowd.emptiest ? 'tip' : 'tip none'}>

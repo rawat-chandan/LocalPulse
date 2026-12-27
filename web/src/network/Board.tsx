@@ -16,16 +16,16 @@ export function Board({ departures, forecasts, onPick }: Props) {
           const late = forecasts?.trains.find((item) => item.serviceId === train.serviceId)?.minutes ?? 0;
           return (
             <li key={train.serviceId}>
-              <button onClick={() => onPick(train.serviceId)} aria-label={`${clock(train.minute)} to ${train.destination}${late > 0 ? `, likely ${late} minutes late` : ''}, see crowd`}>
+              <button onClick={() => onPick(train.serviceId)} aria-label={`${clock(train.minute)} to ${train.destination}${train.fast ? ', fast' : ''}${late > 0 ? `, likely ${late} minutes late` : ''}, see crowd`}>
                 <span>{clock(train.minute).replace(/ .m/, '')}</span>
-                <span className="to">{train.destination}{late > 0 && <em>+{late}</em>}</span>
+                <span className="to">{train.fast && <i>F</i>}{train.destination}{late > 0 && <em>+{late}</em>}</span>
                 <span>{wait === 0 ? 'NOW' : wait < 60 ? `${wait} MIN` : `${Math.floor(wait / 60)} H`}</span>
               </button>
             </li>
           );
         })}
       </ul>
-      <small>{forecasts?.available ? `Sample timetable. +5 means likely 5 min late, a ${forecasts.madeUp ? 'sample ' : ''}forecast.` : 'Sample timetable. Tap a train to see its crowd.'}</small>
+      <small>{forecasts?.available ? `Sample timetable. +5 means likely 5 min late, a ${forecasts.madeUp ? 'sample ' : ''}forecast.` : 'Sample timetable. Tap a train to see its crowd.'} F is a fast train.</small>
     </section>
   );
 }

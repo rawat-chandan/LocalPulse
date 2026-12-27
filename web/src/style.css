@@ -313,3 +313,12 @@ legend { padding: 0; margin-bottom: 4px; }
 .last-banner p { flex: 1; display: grid; margin: 0; }
 .last-banner span { font-size: 0.9rem; color: #d3d8ea; }
 .last-banner .link { color: #fff; }
+.board .to i { margin-right: 6px; padding: 0 5px; background: #ffb52e; color: #0c0c0b; font-style: normal; }
+.options li + li { border-top: 1px solid var(--border); }
+.options button { display: grid; grid-template-columns: 54px 1fr auto; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 8px; background: none; border: 0; border-radius: 8px; text-align: left; line-height: 1.2; }
+.options button[aria-pressed='true'] { background: var(--bg); }
+.options small { display: block; color: var(--muted); }
+.options .arrives { text-align: right; font-weight: 600; }
+.options .arrives small { font-weight: 400; }
+.speed { padding: 3px 0; border: 1px solid var(--border); border-radius: 5px; text-align: center; font-size: 0.85rem; }
+.speed.fast { background: var(--sign); color: var(--ink); border-color: var(--ink); }

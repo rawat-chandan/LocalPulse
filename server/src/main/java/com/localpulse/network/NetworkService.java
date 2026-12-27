@@ -21,7 +21,7 @@ public class NetworkService {
     public record Train(String id, String lineId, String direction, String destination, int cars) {
     }
 
-    public record Departure(String serviceId, String direction, String destination, int cars, int minute) {
+    public record Departure(String serviceId, String direction, String destination, int cars, boolean fast, int minute) {
     }
 
     public record Coach(int position, String kind) {
@@ -97,7 +97,7 @@ public class NetworkService {
 
     public List<Departure> departures(String lineId, String stationId, int fromMinute, int limit) {
         return jdbc.sql("""
-                select v.id as service_id, v.direction, d.name as destination, v.cars, t.minute
+                select v.id as service_id, v.direction, d.name as destination, v.cars, v.fast, t.minute
                 from service_stop t
                          join service v on v.id = t.service_id
                          join station d on d.id = v.destination
@@ -109,7 +109,7 @@ public class NetworkService {
     /** The last train of the day in each direction. A station at the end of the line has only one. */
     public List<Departure> lastTrains(String lineId, String stationId) {
         return jdbc.sql("""
-                select distinct on (v.direction) v.id as service_id, v.direction, d.name as destination, v.cars, t.minute
+                select distinct on (v.direction) v.id as service_id, v.direction, d.name as destination, v.cars, v.fast, t.minute
                 from service_stop t
                          join service v on v.id = t.service_id
                          join station d on d.id = v.destination

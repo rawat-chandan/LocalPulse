@@ -1,6 +1,6 @@
 export type Station = { id: string; name: string; nameMr: string; lat: number; lon: number };
 export type Line = { id: string; name: string; color: string; stations: Station[] };
-export type Departure = { serviceId: string; direction: 'UP' | 'DOWN'; destination: string; cars: number; minute: number };
+export type Departure = { serviceId: string; direction: 'UP' | 'DOWN'; destination: string; cars: number; fast: boolean; minute: number };
 export type Position = { lat: number; lon: number; accuracyM: number };
 export type ReportType =
   | 'DELAY' | 'TRAIN_NOT_ARRIVED' | 'CANCELLED' | 'MEGA_BLOCK' | 'PLATFORM_ISSUE' | 'PLATFORM_CHANGE' | 'WATERLOGGING' | 'OTHER';
@@ -76,6 +76,15 @@ export type Suggestion = {
   level: number | null;
   crowdKnown: boolean;
   exits: { id: string; name: string; coach: number }[];
+};
+export type JourneyOption = {
+  serviceId: string;
+  destination: string;
+  fast: boolean;
+  leaves: number;
+  arrives: number;
+  delay: number;
+  source: 'REPORTS' | 'FORECAST' | 'TIMETABLE';
 };
 export type Queue = { level: number | null; readings: number; reliable: boolean; updatedAt: string | null };
 export type ReservedKind = 'LADIES' | 'DISABLED';
@@ -185,6 +194,7 @@ export const api = {
   reservedCoaches: (line: string, station: string) => call<PlatformGuide>(`/api/stations/${station}/reserved-coaches?line=${line}`),
   queue: (station: string) => call<Queue>(`/api/stations/${station}/queue`),
   addQueue: (station: string, level: number, position: Position) => call<Queue>(`/api/stations/${station}/queue`, { level, position }),
+  journeys: (line: string, from: string, to: string) => call<JourneyOption[]>(`/api/journeys?${new URLSearchParams({ line, from, to })}`),
   addCrowd: (body: object) => call<TrainCrowd>('/api/crowd', body),
   requestOtp: (phone: string) => call<{ sent: boolean; demoCode?: string }>('/api/auth/otp', { phone }),
   verifyOtp: (phone: string, code: string) => call<{ token: string }>('/api/auth/verify', { phone, code }),
