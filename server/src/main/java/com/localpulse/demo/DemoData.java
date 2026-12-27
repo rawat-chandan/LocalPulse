@@ -1,0 +1,104 @@
+package com.localpulse.demo;
+
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.IntStream;
+
+import com.localpulse.auth.AppUser;
+import com.localpulse.auth.Role;
+import com.localpulse.auth.UserRepository;
+import com.localpulse.common.ReportType;
+import com.localpulse.common.Stance;
+import com.localpulse.crowd.CrowdService;
+import com.localpulse.crowd.NewReading;
+import com.localpulse.integrity.Position;
+import com.localpulse.network.NetworkService;
+import com.localpulse.network.Station;
+import com.localpulse.report.NewReport;
+import com.localpulse.report.ReportService;
+import com.localpulse.report.ReportView;
+
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.annotation.Profile;
+import org.springframework.context.event.EventListener;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/** Made-up commuters and reports, so a fresh demo has something to show. Goes through the real services. */
+@Component
+@Profile("demo")
+class DemoData {
+
+    private final UserRepository users;
+    private final ReportService reports;
+    private final CrowdService crowd;
+    private final NetworkService network;
+    private final JdbcClient jdbc;
+    private final Clock clock;
+
+    DemoData(UserRepository users, ReportService reports, CrowdService crowd, NetworkService network,
+            JdbcClient jdbc, Clock clock) {
+        this.users = users;
+        this.reports = reports;
+        this.crowd = crowd;
+        this.network = network;
+        this.jdbc = jdbc;
+        this.clock = clock;
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    void load() {
+        if (!reports.feed("western", null, null).isEmpty()) {
+            return;
+        }
+        Station dadar = network.station("dadar");
+        Station andheri = network.station("andheri");
+        List<UUID> dadarRegulars = regulars(4);
+        List<UUID> andheriRegulars = regulars(3);
+
+        ReportView water = report(dadarRegulars.get(0), ReportType.PLATFORM_ISSUE, dadar, 6,
+                "Water on the platform near the middle stairs");
+        dadarRegulars.subList(1, 3).forEach(user -> reports.vote(user, water.id(), Stance.CONFIRM, at(dadar)));
+        report(andheriRegulars.get(0), ReportType.PLATFORM_CHANGE, andheri, 4, "Slow train moved to platform 4");
+
+        for (int i = 0; i < 12; i++) {
+            report(newcomer(), ReportType.PLATFORM_ISSUE, andheri, 1, "Platform closed, do not come");
+        }
+
+        int minute = LocalTime.now(clock).toSecondOfDay() / 60;
+        network.departures("western", "dadar", minute - 5, 2).stream()
+                .filter(train -> train.minute() <= minute + 10)
+                .forEach(train -> {
+                    int[] levels = {4, 3, 2, 3, 4, 4, 3, 2, 3, 2, 3, 1};
+                    for (int coach = 1; coach <= levels.length; coach++) {
+                        crowd.add(dadarRegulars.get(coach % 4),
+                                new NewReading(train.serviceId(), "dadar", coach, levels[coach - 1], at(dadar)));
+                    }
+                });
+    }
+
+    private ReportView report(UUID user, ReportType type, Station station, int platform, String note) {
+        return reports.submit(user,
+                new NewReport(type, "western", station.id(), null, platform, null, note, at(station)));
+    }
+
+    private List<UUID> regulars(int count) {
+        return IntStream.range(0, count).mapToObj(i -> {
+            UUID id = newcomer();
+            jdbc.sql("insert into trust_profile (user_id, correct, wrong, updated_at) values (?, ?, 0, ?)")
+                    .params(id, 20 + 5 * i, Timestamp.from(clock.instant())).update();
+            return id;
+        }).toList();
+    }
+
+    private UUID newcomer() {
+        return users.save(new AppUser("demo-" + UUID.randomUUID(), Role.COMMUTER, clock.instant())).getId();
+    }
+
+    private static Position at(Station station) {
+        return new Position(station.lat(), station.lon(), 20);
+    }
+}
