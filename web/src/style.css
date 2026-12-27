@@ -259,3 +259,8 @@ legend { padding: 0; margin-bottom: 4px; }
 .join { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; }
 .join label { grid-column: 1 / -1; }
 .join .primary { min-height: 44px; }
+
+.finder { display: grid; gap: 8px; margin-top: 14px; }
+.finder .tip { margin: 8px 0 12px; }
+.exits { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; margin-top: 4px; }
+.exits span { display: grid; place-items: center; border-radius: 4px; background: var(--sign); color: var(--ink); }

@@ -61,6 +61,13 @@ export type LostItem = {
   matches: number;
 };
 export type Chat = { id: string; messages: { mine: boolean; body: string; at: string }[] };
+export type Suggestion = {
+  coach: number;
+  walk: number;
+  level: number | null;
+  crowdKnown: boolean;
+  exits: { id: string; name: string; coach: number }[];
+};
 export type BadgeId = 'FIRST_RIGHT' | 'FIVE_IN_A_ROW' | 'FAKE_SPOTTER' | 'LINE_REGULAR' | 'TEN_RIGHT' | 'FIFTY_RIGHT';
 export type BadgeProgress = { badge: BadgeId; have: number; needed: number; earned: boolean };
 export type Leaderboard = {
@@ -137,6 +144,8 @@ export const api = {
   vote: (id: string, stance: Stance, position: Position | null) =>
     call<Report>(`/api/reports/${id}/votes`, { stance, position }),
   crowd: (train: string) => call<TrainCrowd>(`/api/trains/${train}/crowd`),
+  suggest: (train: string, from: string, to: string, exit: string | null, kind: Coach['kind']) =>
+    call<Suggestion>(`/api/trains/${train}/coach?${new URLSearchParams({ from, to, kind, ...(exit && { exit }) })}`),
   addCrowd: (body: object) => call<TrainCrowd>('/api/crowd', body),
   requestOtp: (phone: string) => call<{ sent: boolean; demoCode?: string }>('/api/auth/otp', { phone }),
   verifyOtp: (phone: string, code: string) => call<{ token: string }>('/api/auth/verify', { phone, code }),
