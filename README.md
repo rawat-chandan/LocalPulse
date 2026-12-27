@@ -18,6 +18,7 @@ A trust score decides how much each voice counts, so a group of fake accounts ca
 - **Protection against coordinated fakes.** Phone sign-up, a location check, a timetable check and burst detection.
 - **Coach-wise crowd meter.** Shows how full each coach is and which one is emptiest.
 - **Line map.** Every station on the line, with confirmed and unconfirmed problems marked.
+- **SOS.** Alerts signed-in users near the same station and shows the 139 and 112 helplines. It does not contact the police.
 - **Live updates.** Changes reach open pages through server-sent events.
 
 ## Run it
@@ -54,7 +55,7 @@ The cap is lower than the lead that is needed, so no number of new accounts can 
 | Web | React 19, TypeScript, Vite | Small mobile-first client |
 | Tests | JUnit 5, Testcontainers | Run against real PostgreSQL and Redis |
 
-It is one deployable app, split into modules: `auth`, `network`, `trust`, `integrity`, `report`, `crowd`, `live`.
+It is one deployable app, split into modules: `auth`, `network`, `trust`, `integrity`, `report`, `crowd`, `live`, `sos`.
 
 ## Develop
 
@@ -75,6 +76,12 @@ The timetable is **generated**, not the official one, and coach positions are ap
 Station coordinates were checked against [DataMeet](https://github.com/datameet/railways) and Wikipedia: all are within
 300 m, except Seawoods-Darave, which has no second source yet.
 LocalPulse is not connected to Indian Railways.
+
+## Helplines
+
+139 is the railway helpline, press 1 for security. It replaced the RPF number 182 in
+[April 2021](https://www.pib.gov.in/Pressreleaseshare.aspx?PRID=1703201) and is
+[linked to 112](https://www.pib.gov.in/PressReleseDetailm.aspx?PRID=2078095), the national emergency number.
 
 ## License
 

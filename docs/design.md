@@ -70,6 +70,20 @@ The level of a coach is the average of recent readings, weighted by trust and by
 Only the latest reading per user counts. New accounts share a cap of 0.1 per coach, and a coach is only recommended
 once a trusted user has reported it.
 
+## SOS
+
+`POST /api/sos` picks the station nearest to the sender and shows the alert to signed-in users whose chosen station is
+within 5 km, on any line. It ends when the sender says so, or after 20 minutes.
+
+- **Trust is not checked.** Someone in danger may have signed up a minute ago. Abuse is held back by a location check,
+  one open alert per person, 3 alerts a day, and moderators who can end one.
+- **"I am coming" needs a location within 5 km**, so nobody far away can give false hope.
+- **The button must be held** for 1.5 seconds, so a pocket cannot send it.
+- **Only signed-in users see alerts**, with the nearest station, coach and train. Never the sender or exact location.
+
+Limits: it reaches only people who have the app open, since there are no push notifications yet. A signed-in user can
+choose any station, so an alert is not hidden from someone who goes looking for it.
+
 ## Why no PostGIS
 
 The location check compares one phone with one known station, so a distance formula in Java is enough. PostGIS would
