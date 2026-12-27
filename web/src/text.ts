@@ -1,0 +1,48 @@
+import type { LocationResult, Report, ReportType } from './api';
+
+export const REPORT_TYPES: Record<ReportType, string> = {
+  DELAY: 'Delay',
+  TRAIN_NOT_ARRIVED: 'Train never came',
+  CANCELLED: 'Train cancelled',
+  MEGA_BLOCK: 'Mega block',
+  PLATFORM_ISSUE: 'Problem on a platform',
+  PLATFORM_CHANGE: 'Platform changed',
+  OTHER: 'Something else',
+};
+
+export const STATUS: Record<Report['status'], string> = {
+  UNVERIFIED: 'Not confirmed yet',
+  DISPUTED: 'Commuters disagree',
+  VERIFIED: 'Confirmed',
+  REJECTED: 'Rejected as false',
+  CLEARED: 'Over',
+};
+
+export const LEVELS = ['Seats free', 'Room to stand', 'Packed', 'Cannot board'];
+
+export const NOT_COUNTED: Record<LocationResult, string> = {
+  NEAR: '',
+  NO_LOCATION: 'Saved, but it does not count because your location is off.',
+  LOW_ACCURACY: 'Saved, but it does not count because your location is too vague.',
+  TOO_FAR: 'Saved, but it does not count because you are not near this station.',
+  IMPOSSIBLE_TRAVEL: 'Saved, but it does not count because you were far away a moment ago.',
+};
+
+export function clock(minute: number) {
+  const hour = Math.floor(minute / 60) % 24;
+  return `${hour % 12 || 12}:${String(minute % 60).padStart(2, '0')} ${hour < 12 ? 'am' : 'pm'}`;
+}
+
+export function ago(iso: string) {
+  const minutes = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));
+  if (minutes < 1) return 'just now';
+  return minutes < 60 ? `${minutes} min ago` : `${Math.floor(minutes / 60)} h ago`;
+}
+
+export function title(report: Report) {
+  const name = REPORT_TYPES[report.type];
+  if (report.type === 'PLATFORM_ISSUE') return `Problem on platform ${report.platform}`;
+  if (report.type === 'PLATFORM_CHANGE' && report.platform) return `Platform changed to ${report.platform}`;
+  if (report.type === 'DELAY' && report.delayMinutes) return `Delay of about ${report.delayMinutes} min`;
+  return name;
+}

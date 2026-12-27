@@ -1,0 +1,96 @@
+export type Station = { id: string; name: string; lat: number; lon: number };
+export type Line = { id: string; name: string; color: string; stations: Station[] };
+export type Departure = { serviceId: string; direction: 'UP' | 'DOWN'; destination: string; cars: number; minute: number };
+export type Position = { lat: number; lon: number; accuracyM: number };
+export type ReportType =
+  | 'DELAY' | 'TRAIN_NOT_ARRIVED' | 'CANCELLED' | 'MEGA_BLOCK' | 'PLATFORM_ISSUE' | 'PLATFORM_CHANGE' | 'OTHER';
+export type LocationResult = 'NEAR' | 'NO_LOCATION' | 'LOW_ACCURACY' | 'TOO_FAR' | 'IMPOSSIBLE_TRAVEL';
+export type Stance = 'CONFIRM' | 'DENY';
+export type Report = {
+  id: string;
+  type: ReportType;
+  stationId: string;
+  serviceId: string | null;
+  platform: number | null;
+  delayMinutes: number | null;
+  note: string | null;
+  status: 'UNVERIFIED' | 'DISPUTED' | 'VERIFIED' | 'REJECTED' | 'CLEARED';
+  credibility: number;
+  confirmations: number;
+  denials: number;
+  suspicious: boolean;
+  scheduleCheck: 'CONSISTENT' | 'CONTRADICTED' | 'NOT_APPLICABLE';
+  createdAt: string;
+  mine: { stance: Stance; counted: boolean; locationCheck: LocationResult } | null;
+};
+export type Coach = { position: number; kind: 'GENERAL' | 'LADIES' | 'FIRST'; level: number | null; readings: number; reliable: boolean };
+export type TrainCrowd = { serviceId: string; destination: string; coaches: Coach[]; emptiest: number | null };
+export type Me = {
+  handle: string;
+  moderator: boolean;
+  trustScore: number;
+  established: boolean;
+  history: { reportId: string; outcome: 'CORRECT' | 'WRONG'; amount: number; at: string }[];
+};
+
+const TOKEN_KEY = 'localpulse.token';
+
+export const session = {
+  get: () => localStorage.getItem(TOKEN_KEY),
+  set: (token: string) => localStorage.setItem(TOKEN_KEY, token),
+  clear: () => localStorage.removeItem(TOKEN_KEY),
+};
+
+export class ApiError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+async function call<T>(path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = {};
+  const token = session.get();
+  if (token && !path.startsWith('/api/auth')) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const response = await fetch(path, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) {
+    if (response.status === 401) session.clear();
+    const problem = await response.json().catch(() => null);
+    throw new ApiError(
+      response.status,
+      response.status === 401 ? 'Please sign in again.' : problem?.detail ?? 'Something went wrong. Please try again.',
+    );
+  }
+  return response.json();
+}
+
+export const api = {
+  config: () => call<{ demo: boolean }>('/api/config'),
+  lines: () => call<Line[]>('/api/lines'),
+  departures: (line: string, station: string) => call<Departure[]>(`/api/stations/${station}/departures?line=${line}`),
+  reports: (line: string, station: string) => call<Report[]>(`/api/reports?line=${line}&station=${station}`),
+  submit: (body: object) => call<Report>('/api/reports', body),
+  vote: (id: string, stance: Stance, position: Position | null) =>
+    call<Report>(`/api/reports/${id}/votes`, { stance, position }),
+  crowd: (train: string) => call<TrainCrowd>(`/api/trains/${train}/crowd`),
+  addCrowd: (body: object) => call<TrainCrowd>('/api/crowd', body),
+  requestOtp: (phone: string) => call<{ sent: boolean; demoCode?: string }>('/api/auth/otp', { phone }),
+  verifyOtp: (phone: string, code: string) => call<{ token: string }>('/api/auth/verify', { phone, code }),
+  me: () => call<Me>('/api/me'),
+};
+
+/** Resolves to null when the user says no or the phone cannot tell. The server then does not count the report. */
+export function locate(): Promise<Position | null> {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) return resolve(null);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => resolve({ lat: coords.latitude, lon: coords.longitude, accuracyM: coords.accuracy }),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 30_000 },
+    );
+  });
+}
