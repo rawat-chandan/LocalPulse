@@ -124,6 +124,7 @@ main { margin-top: 12px; }
 .votes .no[aria-pressed='true'] { background: #b3261e; }
 
 .field { display: grid; gap: 4px; }
+.field + .panel, .field + .field { margin-top: 12px; }
 .tip { border-left: 6px solid var(--l1); padding-left: 12px; margin: 18px 0 12px; }
 .tip.none { border-color: var(--border); }
 .tip h2 { margin: 0; font-size: 1.5rem; font-weight: 800; line-height: 1.2; }
