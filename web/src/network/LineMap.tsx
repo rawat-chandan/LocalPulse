@@ -10,9 +10,9 @@ function mood(reports: Report[]) {
 
 const LABEL = { confirmed: ', confirmed problem', reported: ', unconfirmed report', '': '' };
 
-type Props = { line: Line; stationId: string; reports: Report[]; onPick: (id: string) => void };
+type Props = { line: Line; stationId: string; reports: Report[]; mayStop: string[]; onPick: (id: string) => void };
 
-export function LineMap({ line, stationId, reports, onPick }: Props) {
+export function LineMap({ line, stationId, reports, mayStop, onPick }: Props) {
   const strip = useRef<HTMLUListElement>(null);
   const confirmed = new Set(reports.filter((report) => report.status === 'VERIFIED').map((report) => report.stationId)).size;
 
@@ -32,8 +32,8 @@ export function LineMap({ line, stationId, reports, onPick }: Props) {
         {line.stations.map((station) => {
           const state = mood(reports.filter((report) => report.stationId === station.id));
           return (
-            <li key={station.id} aria-current={station.id === stationId || undefined}>
-              <button className={state} onClick={() => onPick(station.id)} aria-label={station.name + LABEL[state]}>
+            <li key={station.id} className={mayStop.includes(station.id) ? 'wet' : undefined} aria-current={station.id === stationId || undefined}>
+              <button className={state} onClick={() => onPick(station.id)} aria-label={station.name + LABEL[state] + (mayStop.includes(station.id) ? ', trains may stop here because of water' : '')}>
                 <i />
                 <span>{station.name}</span>
               </button>

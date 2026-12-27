@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import type { Departure, ReportType, Station } from '../shared/api';
 import { Dialog } from '../shared/Dialog';
 import { Icon, TYPE_ICON } from '../shared/icons';
-import { REPORT_TYPES, clock } from '../shared/text';
+import { REPORT_TYPES, WATER_LEVELS, clock } from '../shared/text';
 
 type Props = {
   station: Station;
@@ -20,6 +20,7 @@ export function ReportForm({ station, departures, onClose, onSubmit }: Props) {
   const [serviceId, setServiceId] = useState('');
   const [platform, setPlatform] = useState('');
   const [delay, setDelay] = useState<number | null>(null);
+  const [water, setWater] = useState(2);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -49,6 +50,7 @@ export function ReportForm({ station, departures, onClose, onSubmit }: Props) {
       serviceId: aboutTrain && serviceId ? serviceId : null,
       platform: aboutPlatform && platform ? Number(platform) : null,
       delayMinutes: type === 'DELAY' ? delay : null,
+      waterLevel: type === 'WATERLOGGING' ? water : null,
       note: note || null,
     });
     setBusy(false);
@@ -78,6 +80,17 @@ export function ReportForm({ station, departures, onClose, onSubmit }: Props) {
                   onClick={() => setDelay(delay === minutes ? null : minutes)}>{minutes}</button>
               ))}
             </div>
+          </fieldset>
+        )}
+        {type === 'WATERLOGGING' && (
+          <fieldset>
+            <legend>How bad is it?</legend>
+            <div className="chips stack">
+              {WATER_LEVELS.map((name, index) => (
+                <button key={name} type="button" aria-pressed={water === index + 1} onClick={() => setWater(index + 1)}>{name}</button>
+              ))}
+            </div>
+            <p className="hint">Look from the platform. Do not go near the water.</p>
           </fieldset>
         )}
         {aboutPlatform && (

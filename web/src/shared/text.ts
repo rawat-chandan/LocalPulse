@@ -5,6 +5,7 @@ export const REPORT_TYPES: Record<ReportType, string> = {
   TRAIN_NOT_ARRIVED: 'Train never came',
   CANCELLED: 'Train cancelled',
   MEGA_BLOCK: 'Mega block',
+  WATERLOGGING: 'Water on the tracks',
   PLATFORM_ISSUE: 'Problem on a platform',
   PLATFORM_CHANGE: 'Platform changed',
   OTHER: 'Something else',
@@ -29,6 +30,8 @@ export const CATEGORIES: Record<LostCategory, string> = {
 };
 
 export const LEVELS = ['Seats free', 'Room to stand', 'Packed', 'Cannot board'];
+
+export const WATER_LEVELS = ['Water beside the tracks', 'Water on the tracks', 'Trains cannot pass'];
 
 export const NOT_COUNTED: Record<LocationResult, string> = {
   NEAR: '',
@@ -68,5 +71,6 @@ export function title(report: Report) {
   if (report.type === 'PLATFORM_ISSUE') return `Problem on platform ${report.platform}`;
   if (report.type === 'PLATFORM_CHANGE' && report.platform) return `Platform changed to ${report.platform}`;
   if (report.type === 'DELAY' && report.delayMinutes) return `Delay of about ${report.delayMinutes} min`;
+  if (report.type === 'WATERLOGGING' && report.waterLevel) return WATER_LEVELS[report.waterLevel - 1];
   return name;
 }

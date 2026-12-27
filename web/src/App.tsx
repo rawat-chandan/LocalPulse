@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ApiError, api, locate, session, type Departure, type Forecasts, type Line, type Me, type Position, type Report, type SosAlert, type Station } from './shared/api';
+import { ApiError, api, locate, session, type Departure, type Forecasts, type Line, type LineWater, type Me, type Position, type Report, type SosAlert, type Station } from './shared/api';
 import { Board } from './network/Board';
 import { Feed } from './reports/Feed';
 import { Icon } from './shared/icons';
@@ -10,11 +10,14 @@ import { SignIn } from './auth/SignIn';
 import { SosBanner, SosDialog } from './sos/Sos';
 import { Trains } from './crowd/Trains';
 import { TrustPanel } from './trust/TrustPanel';
+import { WaterCard } from './water/WaterCard';
 import { NOT_COUNTED } from './shared/text';
 
 const TABS = [['reports', 'Updates', 'pulse'], ['trains', 'Crowd', 'train'], ['lost', 'Lost', 'bag'], ['trust', 'Trust', 'shield']] as const;
 
 type Tab = 'reports' | 'trains' | 'lost' | 'trust';
+
+const DRY: LineWater = { spots: [], mayStop: [] };
 
 const saved = (key: string, fallback: string) => localStorage.getItem(`localpulse.${key}`) ?? fallback;
 
@@ -32,6 +35,7 @@ export function App() {
   const [train, setTrain] = useState<string>();
   const [departures, setDepartures] = useState<Departure[]>([]);
   const [forecasts, setForecasts] = useState<Forecasts | null>(null);
+  const [water, setWater] = useState<LineWater>(DRY);
   const [me, setMe] = useState<Me | null>(null);
   const [dialog, setDialog] = useState<'sign-in' | 'report' | 'sos' | null>(null);
   const [alerts, setAlerts] = useState<SosAlert[]>([]);
@@ -67,6 +71,7 @@ export function App() {
     let current = true;
     api.reports(lineId, stationId).then((next) => current && setReports(next)).catch(fail);
     api.lineReports(lineId).then((next) => current && setLineReports(next)).catch(fail);
+    api.water(lineId).then((next) => current && setWater(next)).catch(fail);
     api.departures(lineId, stationId).then((next) => current && setDepartures(next)).catch(fail);
     // An extra: without it the app simply shows no forecast.
     api.delays(lineId, stationId).then((next) => current && setForecasts(next)).catch(() => current && setForecasts(null));
@@ -114,6 +119,7 @@ export function App() {
     setLineId(id);
     setReports(null);
     setLineReports([]);
+    setWater(DRY);
   };
 
   const pickStation = (id: string) => {
@@ -205,7 +211,8 @@ export function App() {
           </div>
 
           <Board departures={departures} forecasts={forecasts} onPick={(id) => { setTrain(id); setTab('trains'); }} />
-          {line && <LineMap line={line} stationId={stationId} reports={lineReports} onPick={pickStation} />}
+          {line && <WaterCard water={water} stations={line.stations} onPick={pickStation} />}
+          {line && <LineMap line={line} stationId={stationId} reports={lineReports} mayStop={water.mayStop} onPick={pickStation} />}
 
           {demo && (
             <label className="demo">
