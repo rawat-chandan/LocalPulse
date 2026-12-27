@@ -25,6 +25,7 @@ import com.localpulse.integrity.BurstDetector;
 import com.localpulse.integrity.ConsensusEngine;
 import com.localpulse.integrity.ConsensusEngine.Verdict;
 import com.localpulse.integrity.ConsensusEngine.Vote;
+import com.localpulse.integrity.IntegrityProperties;
 import com.localpulse.integrity.LocationCheck;
 import com.localpulse.integrity.Position;
 import com.localpulse.integrity.ScheduleCheck;
@@ -49,6 +50,7 @@ public class ReportService {
     private final ScheduleCheck scheduleCheck;
     private final BurstDetector bursts;
     private final ConsensusEngine consensus;
+    private final IntegrityProperties integrity;
     private final SightingService sightings;
     private final RateLimiter limiter;
     private final ApplicationEventPublisher events;
@@ -56,7 +58,7 @@ public class ReportService {
 
     public ReportService(ReportRepository reports, EvidenceRepository evidence, NetworkService network,
             AccountService accounts, TrustService trust, LocationCheck locationCheck, ScheduleCheck scheduleCheck,
-            BurstDetector bursts, ConsensusEngine consensus, SightingService sightings, RateLimiter limiter,
+            BurstDetector bursts, ConsensusEngine consensus, IntegrityProperties integrity, SightingService sightings, RateLimiter limiter,
             ApplicationEventPublisher events, Clock clock) {
         this.reports = reports;
         this.evidence = evidence;
@@ -67,6 +69,7 @@ public class ReportService {
         this.scheduleCheck = scheduleCheck;
         this.bursts = bursts;
         this.consensus = consensus;
+        this.integrity = integrity;
         this.sightings = sightings;
         this.limiter = limiter;
         this.events = events;
@@ -129,6 +132,28 @@ public class ReportService {
                 .toList();
     }
 
+    /** Shows how the current result came about. Counts and weights only, never who said what. */
+    @Transactional(readOnly = true)
+    public Explanation explain(UUID reportId) {
+        Report report = reports.findById(reportId).orElseThrow(() -> ApiException.notFound("Report not found."));
+        // Answers given after settling did not decide it.
+        List<Evidence> given = evidence.findByReportId(reportId).stream()
+                .filter(item -> !item.isAfterSettled()).toList();
+        List<Vote> onBoard = onBoard(report);
+        List<Vote> votes = countedVotes(given, onBoard);
+        return new Explanation(report.getStatus(),
+                explainSide(votes, given, Stance.CONFIRM, report.isConfirmBurst()),
+                explainSide(votes, given, Stance.DENY, report.isDenyBurst()),
+                onBoard.size(), report.getScheduleCheck() == ScheduleCheck.Result.CONTRADICTED,
+                Explanation.round(report.getSupport()), Explanation.round(report.getOppose()),
+                integrity.settleThreshold(), ConsensusEngine.TRUSTED_NEEDED);
+    }
+
+    private Explanation.Side explainSide(List<Vote> votes, List<Evidence> given, Stance stance, boolean burst) {
+        long ignored = given.stream().filter(item -> item.getStance() == stance && !item.counts()).count();
+        return Explanation.Side.of(consensus.side(votes, stance, burst), ignored, burst);
+    }
+
     /** A crowd reading from the train is evidence against reports that it never came. */
     @EventListener
     @Transactional
@@ -181,15 +206,23 @@ public class ReportService {
 
     private void settleIfDecided(Report report) {
         List<Evidence> given = evidence.findByReportId(report.getId());
-        List<Vote> votes = new ArrayList<>(given.stream().filter(Evidence::counts).map(Evidence::toVote).toList());
-        if (report.getType().deniedBySighting()) {
-            votes.addAll(sightings.denials(report.getId(), report.getServiceId(), report.getStationId()));
-        }
+        List<Vote> votes = countedVotes(given, onBoard(report));
         report.applyTally(consensus.tally(votes, new ConsensusEngine.Flags(report.isConfirmBurst(),
                 report.isDenyBurst(), report.getScheduleCheck() == ScheduleCheck.Result.CONTRADICTED)), clock.instant());
         if (report.getStatus().settled()) {
             trust.record(report.getId(), outcomes(report, given));
         }
+    }
+
+    private List<Vote> onBoard(Report report) {
+        return report.getType().deniedBySighting()
+                ? sightings.denials(report.getId(), report.getServiceId(), report.getStationId()) : List.of();
+    }
+
+    private static List<Vote> countedVotes(List<Evidence> given, List<Vote> onBoard) {
+        List<Vote> votes = new ArrayList<>(onBoard);
+        given.stream().filter(Evidence::counts).map(Evidence::toVote).forEach(votes::add);
+        return votes;
     }
 
     /**

@@ -18,6 +18,7 @@ import com.localpulse.crowd.NewReading;
 import com.localpulse.integrity.LocationCheck;
 import com.localpulse.integrity.Position;
 import com.localpulse.integrity.ScheduleCheck;
+import com.localpulse.report.Explanation;
 import com.localpulse.report.NewReport;
 import com.localpulse.report.ReportService;
 import com.localpulse.report.ReportStatus;
@@ -61,6 +62,41 @@ class ReportFlowTest extends IntegrationTest {
             platformIssue(newUser(), 1 + i % 3, at("dadar"));
         }
         assertThat(feed()).hasSize(3).allMatch(ReportView::suspicious);
+    }
+
+    @Test
+    void explanationShowsWhyABurstCountsForNothing() {
+        ReportView last = null;
+        for (int i = 0; i < 10; i++) {
+            last = platformIssue(newUser(), 1, at("dadar"));
+        }
+        reports.vote(newUser(), last.id(), Stance.CONFIRM, null);
+        reports.vote(trustedUser(), last.id(), Stance.DENY, at("dadar"));
+
+        Explanation why = reports.explain(last.id());
+        assertThat(why.confirm().fresh()).isEqualTo(10);
+        assertThat(why.confirm().burst()).isTrue();
+        assertThat(why.confirm().freshWeight()).isZero();
+        assertThat(why.confirm().ignored()).isEqualTo(1);
+        assertThat(why.deny().trusted()).isEqualTo(1);
+        assertThat(why.deny().trustedWeight()).isEqualTo(why.oppose()).isGreaterThan(0.7);
+        assertThat(why.leadNeeded()).isEqualTo(1.0);
+    }
+
+    @Test
+    void explanationCountsPeopleOnBoardAndLeavesOutLateAnswers() {
+        String train = trainDue(-5);
+        ReportView claim = neverCame(newUser(), train, at("dadar"));
+        crowd.add(trustedUser(), new NewReading(train, "dadar", 5, 3, at("dadar")));
+        Explanation why = reports.explain(claim.id());
+        assertThat(why.onBoard()).isEqualTo(1);
+        assertThat(why.deny().trusted()).isEqualTo(1);
+
+        ReportView water = platformIssue(trustedUser(), 6, at("dadar"));
+        reports.vote(trustedUser(), water.id(), Stance.CONFIRM, at("dadar"));
+        reports.vote(trustedUser(), water.id(), Stance.DENY, at("dadar"));
+        assertThat(reports.explain(water.id()).status()).isEqualTo(ReportStatus.VERIFIED);
+        assertThat(reports.explain(water.id()).deny().trusted()).isZero();
     }
 
     @Test

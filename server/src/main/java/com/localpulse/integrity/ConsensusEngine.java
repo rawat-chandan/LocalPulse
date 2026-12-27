@@ -25,13 +25,19 @@ public class ConsensusEngine {
     public record Tally(double support, double oppose, Verdict verdict) {
     }
 
-    private record Side(double weight, long established, boolean moderator) {
+    /**
+     * @param weight      what this side adds up to, after the cap and any burst flag
+     * @param freshWeight the part of it that comes from new accounts
+     */
+    public record Side(double weight, long established, long fresh, double freshWeight, boolean moderator) {
 
         /** One trusted commuter is never enough alone. A moderator is. */
         boolean backed() {
-            return moderator || established >= 2;
+            return moderator || established >= TRUSTED_NEEDED;
         }
     }
+
+    public static final int TRUSTED_NEEDED = 2;
 
     private static final double SCHEDULE_PENALTY = 0.5;
     private static final double DISPUTE_WEIGHT = 0.4;
@@ -64,9 +70,10 @@ public class ConsensusEngine {
     }
 
     /** New accounts share one small cap however many there are, and count for nothing during a burst. */
-    private Side side(List<Vote> votes, Stance stance, boolean burst) {
+    public Side side(List<Vote> votes, Stance stance, boolean burst) {
         double trusted = 0;
-        double fresh = 0;
+        double freshWeight = 0;
+        long fresh = 0;
         long established = 0;
         boolean moderator = false;
         for (Vote vote : votes) {
@@ -78,9 +85,11 @@ public class ConsensusEngine {
                 established++;
                 moderator |= vote.moderator();
             } else {
-                fresh += vote.weight();
+                freshWeight += vote.weight();
+                fresh++;
             }
         }
-        return new Side(trusted + (burst ? 0 : Math.min(fresh, properties.newAccountCap())), established, moderator);
+        double counted = burst ? 0 : Math.min(freshWeight, properties.newAccountCap());
+        return new Side(trusted + counted, established, fresh, counted, moderator);
     }
 }
