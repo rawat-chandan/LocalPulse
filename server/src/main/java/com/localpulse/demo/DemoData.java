@@ -100,6 +100,10 @@ class DemoData {
         dadarRegulars.subList(0, 3).forEach(user -> queue.add(user, "dadar", new NewQueueReading(3, at(dadar))));
 
         int minute = LocalTime.now(clock).toSecondOfDay() / 60;
+        network.departures("western", "dadar", minute, NetworkService.NEXT_TRAINS).stream()
+                .filter(NetworkService.Departure::ac).findFirst()
+                .ifPresent(train -> dadarRegulars.subList(0, 2).forEach(user -> reports.submit(user, new NewReport(
+                        ReportType.DELAY, "western", "dadar", train.serviceId(), null, 12, "Demo: held at Mahim", at(dadar)))));
         network.departures("western", "dadar", minute - 5, 2).stream()
                 .filter(train -> train.minute() <= minute + 10)
                 .forEach(train -> {

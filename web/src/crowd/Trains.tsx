@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, type Coach, type Departure, type Forecasts, type Station, type Suggestion, type TrainCrowd } from '../shared/api';
 import { Icon } from '../shared/icons';
 import { DelayCard } from '../delay/DelayCard';
+import { AcTrains } from '../ac/AcTrains';
 import { FirstThere } from '../journey/FirstThere';
 import { CoachFinder } from './CoachFinder';
 import { LEVELS, clock, mumbaiMinute } from '../shared/text';
@@ -35,6 +36,7 @@ export function Trains({ lineId, stations, stationId, departures, forecasts, rev
   const [crowd, setCrowd] = useState<TrainCrowd | null>(null);
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [saved, setSaved] = useState(() => localStorage.getItem(DESTINATION) ?? '');
+  const [acOnly, setAcOnly] = useState(false);
   const [coach, setCoach] = useState<number | null>(null);
   const next = departures.find((train) => train.minute >= mumbaiMinute()) ?? departures.at(-1);
   const serviceId = departures.some((train) => train.serviceId === picked) ? picked : next?.serviceId;
@@ -50,12 +52,30 @@ export function Trains({ lineId, stations, stationId, departures, forecasts, rev
 
   const destination = stations.find((station) => station.id === saved && station.id !== stationId);
 
+  const filter = (
+    <div className="chips two" role="group" aria-label="Which trains">
+      <button aria-pressed={!acOnly} onClick={() => setAcOnly(false)}>All trains</button>
+      <button aria-pressed={acOnly} onClick={() => setAcOnly(true)}>AC trains only</button>
+    </div>
+  );
+  if (acOnly) {
+    return (
+      <>
+        {filter}
+        <AcTrains lineId={lineId} stationId={stationId} revision={revision}
+          stationName={stations.find((station) => station.id === stationId)?.name ?? ''}
+          canPick={(id) => departures.some((train) => train.serviceId === id)}
+          onPick={(id) => { onPick(id); setCoach(null); setAcOnly(false); }} />
+      </>
+    );
+  }
   if (!serviceId) return <p className="empty">No more trains today in the sample timetable.</p>;
 
   const train = departures.find((item) => item.serviceId === serviceId);
   const selected = crowd?.coaches.find((item) => item.position === coach);
   return (
     <>
+      {filter}
       <label className="field">
         Where are you going?
         <select value={destination?.id ?? ''} onChange={(event) => { setSaved(event.target.value); localStorage.setItem(DESTINATION, event.target.value); }}>
@@ -73,7 +93,7 @@ export function Trains({ lineId, stations, stationId, departures, forecasts, rev
         Train
         <select value={serviceId} onChange={(event) => { onPick(event.target.value); setCoach(null); }}>
           {departures.map((train) => (
-            <option key={train.serviceId} value={train.serviceId}>{clock(train.minute)} to {train.destination}{train.fast && ', fast'}</option>
+            <option key={train.serviceId} value={train.serviceId}>{clock(train.minute)} to {train.destination}{train.fast && ', fast'}{train.ac && ', AC'}</option>
           ))}
         </select>
       </label>

@@ -29,7 +29,7 @@ class NetworkController {
     @GetMapping("/api/stations/{stationId}/departures")
     List<NetworkService.Departure> departures(@PathVariable String stationId, @RequestParam String line) {
         int now = LocalTime.now(clock).toSecondOfDay() / 60;
-        return network.departures(line, stationId, now - 20, 16);
+        return network.departures(line, stationId, now - 20, NetworkService.NEXT_TRAINS);
     }
 
     @GetMapping("/api/stations/{stationId}/last-trains")

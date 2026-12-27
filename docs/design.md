@@ -154,6 +154,16 @@ A late train is taken to stay as late as it is, which is simple and usually clos
 the report is confirmed. The fast trains are sample data like the slow ones: they leave every 20 minutes, skip the small
 stations and run at 45 km/h.
 
+## AC trains
+
+AC trains are few, so waiting for one only pays if it is coming. `GET /api/stations/{id}/ac-trains?line=` lists only
+those, each with what commuters said in the last hour: on time, late by how much, cancelled, or **unknown**. A train that
+nobody mentioned is shown as unknown, never as on time. The status comes from the same place as in "Fast or slow", but
+without the forecast, because a guess would look like news here. A train that is more than 15 minutes over its time
+without a word is dropped from the list.
+
+Which trains are AC is sample data. Newspapers list some new timings, but no complete public list was found.
+
 ## Delay forecast
 
 `ml/` is a small Python service with one job: given the next trains at a station, how late will each be? The app calls

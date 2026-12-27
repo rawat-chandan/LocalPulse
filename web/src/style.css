@@ -322,3 +322,10 @@ legend { padding: 0; margin-bottom: 4px; }
 .options .arrives small { font-weight: 400; }
 .speed { padding: 3px 0; border: 1px solid var(--border); border-radius: 5px; text-align: center; font-size: 0.85rem; }
 .speed.fast { background: var(--sign); color: var(--ink); border-color: var(--ink); }
+.chips.two + .field, .chips.two + .panel { margin-top: 14px; }
+.state { text-align: right; font-weight: 600; }
+.state small { font-weight: 400; }
+.state.on_time { color: var(--good); }
+.state.late, .state.cancelled { color: var(--bad); }
+.state.unknown { color: var(--muted); font-weight: 400; }
+.options button:disabled { opacity: 1; color: inherit; cursor: default; }
