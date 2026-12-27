@@ -13,6 +13,8 @@ import { Trains } from './crowd/Trains';
 import { TrustPanel } from './trust/TrustPanel';
 import { WaterCard } from './water/WaterCard';
 import { QueueCard } from './queue/QueueCard';
+import { LastTrainBanner, LastTrains } from './lasttrain/LastTrains';
+import { useLastTrain } from './lasttrain/reminder';
 import { NOT_COUNTED } from './shared/text';
 
 const TABS = [['reports', 'Updates', 'pulse'], ['trains', 'Crowd', 'train'], ['station', 'Station', 'sign'], ['lost', 'Lost', 'bag'], ['trust', 'Trust', 'shield']] as const;
@@ -43,6 +45,8 @@ export function App() {
   const [alerts, setAlerts] = useState<SosAlert[]>([]);
   const [message, setMessage] = useState('');
   const [revision, setRevision] = useState(0);
+
+  const lastTrain = useLastTrain();
 
   const line = lines.find((item) => item.id === lineId);
   const station = line?.stations.find((item) => item.id === stationId);
@@ -187,6 +191,8 @@ export function App() {
         moderator={me?.moderator ?? false}
       />
 
+      {lastTrain.due && <LastTrainBanner reminder={lastTrain.due} onClose={lastTrain.dismiss} />}
+
       <div className="layout">
         <div className="place">
           <nav className="lines" aria-label="Line">
@@ -255,7 +261,7 @@ export function App() {
               })}
             />
           )}
-          {tab === 'station' && station && (
+          {tab === 'station' && line && station && (
             <>
               <QueueCard
                 stationId={stationId}
@@ -268,6 +274,7 @@ export function App() {
                   return 'Thanks. Queue updated.';
                 })}
               />
+              <LastTrains line={line} station={station} reminder={lastTrain.reminder} onRemind={lastTrain.set} />
               <ReservedCoaches lineId={lineId} stationId={stationId} stationName={station.name} />
             </>
           )}

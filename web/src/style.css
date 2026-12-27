@@ -304,3 +304,12 @@ legend { padding: 0; margin-bottom: 4px; }
 .wait.level-2 { border-color: var(--l2); }
 .wait.level-3 { border-color: var(--l3); }
 .wait.level-4 { border-color: var(--l4); }
+.last li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.last b { font-size: 1.15rem; }
+.last button { flex: none; background: none; border: 1px solid var(--border); border-radius: 22px; padding: 0 16px; }
+.last button[aria-pressed='true'] { background: var(--sign); color: var(--ink); border-color: var(--ink); font-weight: 600; }
+.last-banner { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 12px 14px; background: #1d2440; color: #fff; border-radius: 12px; }
+.last-banner .icon { flex: none; font-size: 1.5rem; color: var(--sign); }
+.last-banner p { flex: 1; display: grid; margin: 0; }
+.last-banner span { font-size: 0.9rem; color: #d3d8ea; }
+.last-banner .link { color: #fff; }

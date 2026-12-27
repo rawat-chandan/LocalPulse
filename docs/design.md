@@ -120,6 +120,15 @@ fades within 45 minutes. A reading needs a location near the station.
 It belongs to the station, not to a line, because all lines share the ticket windows. When a trusted person reports a
 long wait, the app suggests RailOne, the railway app that replaced UTS on 1 March 2026.
 
+## Last train
+
+`GET /api/stations/{id}/last-trains?line=` gives the last train in each direction. A person can ask for a warning 20
+minutes before one of them. The choice stays on the phone, because the server has no need to know when somebody goes
+home. The app checks the clock every 20 seconds and shows a banner, and a notification if the person allowed it.
+
+**Limits:** the warning works only while the app is open, and the timetable is sample data, so the app says not to rely
+on it for a real journey.
+
 ## Ladies and disabled coaches
 
 `GET /api/stations/{id}/reserved-coaches?line=` says where these coaches stop on the platform and which exit is closest,

@@ -98,4 +98,15 @@ class HttpTest extends IntegrationTest {
         var request = post(path).contentType(MediaType.APPLICATION_JSON).content(json);
         return mvc.perform(token == null ? request : request.header("Authorization", "Bearer " + token));
     }
+
+    @Test
+    void lastTrainsLeaveInEachDirection() throws Exception {
+        assertThat(network.lastTrains("western", "dadar")).extracting(train -> train.direction())
+                .containsExactlyInAnyOrder("UP", "DOWN");
+        assertThat(network.lastTrains("western", "dadar")).allSatisfy(last ->
+                assertThat(network.departures("western", "dadar", last.minute() + 1, 50))
+                        .noneMatch(train -> train.direction().equals(last.direction())));
+        assertThat(network.lastTrains("western", "virar")).hasSize(1);
+        mvc.perform(get("/api/stations/dadar/last-trains?line=western")).andExpect(status().isOk());
+    }
 }

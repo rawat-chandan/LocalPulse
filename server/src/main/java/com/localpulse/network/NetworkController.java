@@ -31,4 +31,10 @@ class NetworkController {
         int now = LocalTime.now(clock).toSecondOfDay() / 60;
         return network.departures(line, stationId, now - 20, 16);
     }
+
+    @GetMapping("/api/stations/{stationId}/last-trains")
+    List<NetworkService.Departure> lastTrains(@PathVariable String stationId, @RequestParam String line) {
+        network.requireOnLine(line, stationId);
+        return network.lastTrains(line, stationId);
+    }
 }

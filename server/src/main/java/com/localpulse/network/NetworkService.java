@@ -106,6 +106,18 @@ public class NetworkService {
                 """).params(stationId, lineId, fromMinute, limit).query(Departure.class).list();
     }
 
+    /** The last train of the day in each direction. A station at the end of the line has only one. */
+    public List<Departure> lastTrains(String lineId, String stationId) {
+        return jdbc.sql("""
+                select distinct on (v.direction) v.id as service_id, v.direction, d.name as destination, v.cars, t.minute
+                from service_stop t
+                         join service v on v.id = t.service_id
+                         join station d on d.id = v.destination
+                where t.station_id = ? and v.line_id = ? and v.destination <> t.station_id
+                order by v.direction, t.minute desc, v.id
+                """).params(stationId, lineId).query(Departure.class).list();
+    }
+
     public List<Coach> coaches(int cars) {
         return jdbc.sql("select position, kind from coach_layout where cars = ? order by position")
                 .param(cars).query(Coach.class).list();

@@ -169,6 +169,7 @@ export const api = {
   config: () => call<{ demo: boolean }>('/api/config'),
   lines: () => call<Line[]>('/api/lines'),
   departures: (line: string, station: string) => call<Departure[]>(`/api/stations/${station}/departures?line=${line}`),
+  lastTrains: (line: string, station: string) => call<Departure[]>(`/api/stations/${station}/last-trains?line=${line}`),
   delays: (line: string, station: string) => call<Forecasts>(`/api/stations/${station}/delays?line=${line}`),
   water: (line: string) => call<LineWater>(`/api/lines/${line}/water`),
   reports: (line: string, station: string) => call<Report[]>(`/api/reports?line=${line}&station=${station}`),
