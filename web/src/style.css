@@ -236,3 +236,26 @@ legend { padding: 0; margin-bottom: 4px; }
 .chat small { display: block; font-size: 0.75rem; opacity: 0.8; }
 .chat form { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 0; }
 .chat .primary { min-height: 44px; }
+
+.badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 8px; }
+.badges li { display: grid; justify-items: center; text-align: center; line-height: 1.25; }
+.badges small { color: var(--muted); font-size: 0.8rem; }
+.medal { position: relative; display: grid; place-items: center; width: 72px; height: 72px; margin-bottom: 6px; color: var(--muted); font-size: 1.4rem; }
+.medal svg:first-child { position: absolute; inset: 0; transform: rotate(-90deg); }
+.medal circle { fill: var(--card); stroke: var(--border); stroke-width: 5; }
+.medal .ring { fill: none; stroke: var(--sign); transition: stroke-dasharray 0.6s; }
+.medal .icon { position: relative; }
+.earned .medal { color: var(--ink); }
+.earned .medal circle { fill: var(--sign); stroke: var(--ink); }
+.earned .medal .ring { fill: none; }
+.badges .earned .count { color: var(--good); font-weight: 600; }
+.leaders { list-style: none; margin: 10px 0; padding: 0; }
+.leaders li { display: grid; grid-template-columns: 36px 1fr auto; align-items: center; gap: 12px; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.leaders li.mine { background: color-mix(in srgb, var(--sign) 25%, var(--card)); border-radius: 8px; }
+.leaders small { display: block; color: var(--muted); }
+.leaders > li > b:last-child { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.rank { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 6px; border: 1px solid var(--border); }
+.rank.podium { background: var(--sign); color: var(--ink); border: 2px solid var(--ink); }
+.join { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; }
+.join label { grid-column: 1 / -1; }
+.join .primary { min-height: 44px; }

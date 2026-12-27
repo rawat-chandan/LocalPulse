@@ -61,6 +61,13 @@ export type LostItem = {
   matches: number;
 };
 export type Chat = { id: string; messages: { mine: boolean; body: string; at: string }[] };
+export type BadgeId = 'FIRST_RIGHT' | 'FIVE_IN_A_ROW' | 'FAKE_SPOTTER' | 'LINE_REGULAR' | 'TEN_RIGHT' | 'FIFTY_RIGHT';
+export type BadgeProgress = { badge: BadgeId; have: number; needed: number; earned: boolean };
+export type Leaderboard = {
+  days: number;
+  rows: { rank: number; nickname: string; points: number; right: number; wrong: number; mine: boolean }[];
+  nickname: string | null;
+};
 export type SosKind = 'COMING' | 'CALLED';
 export type SosAlert = {
   id: string;
@@ -133,6 +140,9 @@ export const api = {
   addCrowd: (body: object) => call<TrainCrowd>('/api/crowd', body),
   requestOtp: (phone: string) => call<{ sent: boolean; demoCode?: string }>('/api/auth/otp', { phone }),
   verifyOtp: (phone: string, code: string) => call<{ token: string }>('/api/auth/verify', { phone, code }),
+  badges: () => call<BadgeProgress[]>('/api/me/badges'),
+  leaderboard: () => call<Leaderboard>('/api/leaderboard'),
+  setNickname: (nickname: string | null) => call<Leaderboard>('/api/me/nickname', { nickname }),
   lost: (line: string) => call<LostItem[]>(`/api/lost?line=${line}`),
   postLost: (body: object) => call<LostItem>('/api/lost', body),
   returned: (id: string) => call<void>(`/api/lost/${id}/returned`, {}),
