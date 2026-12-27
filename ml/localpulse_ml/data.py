@@ -21,7 +21,7 @@ class Observation:
 
 
 def synthetic(days: int = 150, trains_per_day: int = 240, seed: int = 7) -> list[Observation]:
-    """Invents delays from rules we chose: rush hours, rain, quieter Sundays, a few incidents a day.
+    """Invents delays from rules we chose: rush hours, rain, water on the tracks, quieter Sundays, a few incidents a day.
 
     A model that scores well here has only rediscovered these rules. It says nothing about real trains.
     """
@@ -38,6 +38,12 @@ def synthetic(days: int = 150, trains_per_day: int = 240, seed: int = 7) -> list
             (str(rng.choice(list(LINE_KM))), rng.uniform(300, 1320), rng.uniform(30, 90), rng.gamma(4.0, 4.0))
             for _ in range(rng.poisson(1.5 + 1.5 * wet))
         ]
+        # Heavy rain can flood one spot on a line for a few hours. Trains near it suffer most.
+        floods = {
+            line: (rng.uniform(300, 1100), rng.uniform(90, 240), rng.uniform(0, length), int(rng.integers(1, 4)))
+            for line, length in LINE_KM.items()
+            if rain_by_hour.max() > 12 and rng.random() < 0.5
+        }
         for _ in range(trains_per_day):
             line = str(rng.choice(list(LINE_KM)))
             minute = int(rng.integers(260, 1430))
@@ -49,6 +55,13 @@ def synthetic(days: int = 150, trains_per_day: int = 240, seed: int = 7) -> list
             km = float(rng.uniform(0, LINE_KM[line]))
             usual = 1.0 + (1.5 if sunday else 6.0) * rush + 0.02 * km + (1.0 if line == "harbour" else 0.0)
             usual += 0.35 * rain * (1 + 0.5 * rush)
+
+            level, distance = 0, None
+            if line in floods:
+                start, length, flooded_km, how_bad = floods[line]
+                if start <= minute <= start + length:
+                    level, distance = how_bad, abs(km - flooded_km)
+                    usual += 5.0 * level * float(np.exp(-distance / 15))
 
             weight, claimed = 0.0, None
             for where, start, length, size in incidents:
@@ -62,7 +75,7 @@ def synthetic(days: int = 150, trains_per_day: int = 240, seed: int = 7) -> list
 
             delay = float(np.clip(rng.gamma(3.0, usual / 3.0), 0, MAX_DELAY))
             rain_known = None if rng.random() < 0.1 else rain
-            moment = Moment(line, km, towards_city, minute, day.weekday(), weight, claimed, rain_known)
+            moment = Moment(line, km, towards_city, minute, day.weekday(), weight, claimed, rain_known, level, distance)
             observations.append(Observation(day, moment, delay))
     return observations
 
@@ -78,14 +91,15 @@ def real(database_url: str) -> list[Observation]:
     since = datetime.now(UTC) - timedelta(days=HISTORY_DAYS)
     with psycopg.connect(database_url, connect_timeout=5) as connection:
         rows = connection.execute(
-            """select service_date, line_id, km, towards_city, minute, delay, report_weight, report_minutes
+            """select service_date, line_id, km, towards_city, minute, delay, report_weight, report_minutes,
+                      water_level, water_km
                from delay_observation where observed_at > %s""",
             (since,),
         ).fetchall()
     rain = hourly_rain(past_days=HISTORY_DAYS)
     observations = []
-    for day, line, km, towards_city, minute, delay, weight, claimed in rows:
-        moment = Moment(line, km, towards_city, minute, day.weekday(), weight, claimed)
+    for day, line, km, towards_city, minute, delay, weight, claimed, water, water_km in rows:
+        moment = Moment(line, km, towards_city, minute, day.weekday(), weight, claimed, None, water, water_km)
         hour = datetime(day.year, day.month, day.day, tzinfo=MUMBAI) + timedelta(hours=minute // 60)
         observations.append(Observation(day, replace(moment, rain_mm=rain.get(hour)), min(delay, MAX_DELAY)))
     return observations
