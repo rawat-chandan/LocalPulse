@@ -42,11 +42,17 @@ public class DelayService {
      * @param madeUp        the model has only seen made-up data, so the numbers show the feature, not the railway
      * @param modelError    average miss in minutes on days it was not trained on
      * @param baselineError the same for simply assuming the usual delay
+     * @param rainMm        rain this hour, or null when the weather service did not answer
      */
     public record Forecasts(boolean available, boolean madeUp, double modelError, double baselineError,
-            List<Forecast> trains) {
+            Double rainMm, List<Forecast> trains) {
 
-        static final Forecasts NONE = new Forecasts(false, false, 0, 0, List.of());
+        static final Forecasts NONE = new Forecasts(false, false, 0, 0, null, List.of());
+    }
+
+    private record Water(int level, Double distanceKm) {
+
+        static final Water NONE = new Water(0, null);
     }
 
     private record Reports(double weight, Double minutes) {
@@ -111,10 +117,12 @@ public class DelayService {
         int weekday = LocalDate.now(clock).getDayOfWeek().getValue() - 1;
         Reports reports = jdbc.sql("select weight, minutes from delay_reports_before(?, ?)")
                 .params(lineId, java.sql.Timestamp.from(now)).query(Reports.class).single();
+        Water water = jdbc.sql("select level, distance_km from water_before(?, ?, ?)")
+                .params(lineId, stationId, java.sql.Timestamp.from(now)).query(Water.class).optional().orElse(Water.NONE);
         try {
             DelayModelClient.Answer answer = model.predict(trains.stream()
                     .map(train -> new DelayModelClient.Train(lineId, km, train.direction().equals("UP"), train.minute(),
-                            weekday, reports.weight(), reports.minutes()))
+                            weekday, reports.weight(), reports.minutes(), water.level(), water.distanceKm()))
                     .toList());
             return toForecasts(trains, answer);
         } catch (RestClientException | IllegalStateException e) {
@@ -136,6 +144,6 @@ public class DelayService {
                     (int) Math.ceil(prediction.upper()), prediction.reasons()));
         }
         return new Forecasts(true, !"real".equals(answer.source()), answer.model_error(), answer.baseline_error(),
-                forecasts);
+                answer.rain_mm(), forecasts);
     }
 }

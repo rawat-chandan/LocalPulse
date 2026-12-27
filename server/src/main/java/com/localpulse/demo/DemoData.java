@@ -80,6 +80,7 @@ class DemoData {
         confirmed(ReportType.OTHER, "western", "borivali", "Ticket counters on the east side are shut");
         confirmed(ReportType.MEGA_BLOCK, "harbour", "kurla", "Demo block: no trains between Kurla and Vashi");
         confirmed(ReportType.OTHER, "central", "thane", "Footbridge at the Kalyan end is closed");
+        water("sion", 2, "Demo: water has reached the tracks");
         report(regulars(1).getFirst(), ReportType.PLATFORM_ISSUE, "central", network.station("ghatkopar"), 1,
                 "Very crowded near the metro stairs");
 
@@ -126,6 +127,12 @@ class DemoData {
         List<UUID> locals = regulars(3);
         ReportView report = report(locals.getFirst(), type, line, station, null, note);
         locals.subList(1, 3).forEach(user -> reports.vote(user, report.id(), Stance.CONFIRM, at(station)));
+    }
+
+    private void water(String stationId, int level, String note) {
+        Station station = network.station(stationId);
+        regulars(2).forEach(user -> reports.submit(user, new NewReport(ReportType.WATERLOGGING, "central", stationId, null,
+                null, null, note, at(station), level)));
     }
 
     private ReportView report(UUID user, ReportType type, String line, Station station, Integer platform, String note) {

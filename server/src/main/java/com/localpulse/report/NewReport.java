@@ -18,5 +18,11 @@ public record NewReport(
         @Min(1) @Max(20) Integer platform,
         @Min(1) @Max(240) Integer delayMinutes,
         @Size(max = 280) String note,
-        @Valid Position position) {
+        @Valid Position position,
+        @Min(1) @Max(3) Integer waterLevel) {
+
+    public NewReport(ReportType type, String lineId, String stationId, String serviceId, Integer platform,
+            Integer delayMinutes, String note, Position position) {
+        this(type, lineId, stationId, serviceId, platform, delayMinutes, note, position, null);
+    }
 }

@@ -15,7 +15,7 @@ import com.localpulse.integrity.ScheduleCheck;
  * @param mine        what the signed-in user said, if anything
  */
 public record ReportView(UUID id, ReportType type, String lineId, String stationId, String serviceId,
-        Integer platform, Integer delayMinutes, String note, ReportStatus status, int credibility,
+        Integer platform, Integer delayMinutes, String note, Integer waterLevel, ReportStatus status, int credibility,
         double priority, int confirmations, int denials, boolean suspicious, ScheduleCheck.Result scheduleCheck,
         Instant createdAt, Instant expiresAt, Mine mine) {
 
@@ -24,7 +24,7 @@ public record ReportView(UUID id, ReportType type, String lineId, String station
 
     static ReportView of(Report report, List<Evidence> evidence, UUID viewer, Instant now) {
         return new ReportView(report.getId(), report.getType(), report.getLineId(), report.getStationId(),
-                report.getServiceId(), report.getPlatform(), report.getDelayMinutes(), report.getNote(),
+                report.getServiceId(), report.getPlatform(), report.getDelayMinutes(), report.getNote(), report.getWaterLevel(),
                 report.getStatus(), (int) Math.round(Ranking.credibility(report) * 100), Ranking.priority(report, now),
                 count(evidence, Stance.CONFIRM), count(evidence, Stance.DENY), report.isConfirmBurst(),
                 report.getScheduleCheck(), report.getCreatedAt(), report.getExpiresAt(),

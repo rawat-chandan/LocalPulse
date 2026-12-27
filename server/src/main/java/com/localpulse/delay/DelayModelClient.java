@@ -13,12 +13,14 @@ import org.springframework.web.client.RestClient;
 class DelayModelClient {
 
     record Train(String line, double km, boolean towardsCity, int minute, int weekday, double reportWeight,
-            Double reportMinutes) {
+            Double reportMinutes, int waterLevel, Double waterKm) {
 
         Map<String, Object> toJson() {
             var json = new java.util.HashMap<String, Object>(Map.of("line", line, "km", km, "towards_city", towardsCity,
                     "minute", minute, "weekday", weekday, "report_weight", reportWeight));
             json.put("report_minutes", reportMinutes);
+            json.put("water_level", waterLevel);
+            json.put("water_km", waterKm);
             return json;
         }
     }
@@ -26,7 +28,7 @@ class DelayModelClient {
     record Prediction(double minutes, double upper, Map<String, Double> reasons) {
     }
 
-    record Answer(String source, double model_error, double baseline_error, List<Prediction> predictions) {
+    record Answer(String source, double model_error, double baseline_error, Double rain_mm, List<Prediction> predictions) {
     }
 
     private final RestClient http;

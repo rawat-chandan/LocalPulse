@@ -90,6 +90,9 @@ public class ReportService {
         if (input.type() == ReportType.PLATFORM_ISSUE && input.platform() == null) {
             throw ApiException.badRequest("Pick the platform this report is about.");
         }
+        if ((input.type() == ReportType.WATERLOGGING) != (input.waterLevel() != null)) {
+            throw ApiException.badRequest("Say how high the water is, for a water report only.");
+        }
         int minute = LocalTime.now(clock).toSecondOfDay() / 60;
         ScheduleCheck.Result schedule = scheduleCheck.check(input.type(), input.lineId(), input.stationId(),
                 input.serviceId(), minute);
@@ -243,7 +246,7 @@ public class ReportService {
         List<Vote> votes = evidence.findByReportId(report.getId()).stream()
                 .filter(item -> item.isAfterSettled() && item.counts()).map(Evidence::toVote).toList();
         if (consensus.tally(votes, ConsensusEngine.Flags.NONE).verdict() == Verdict.REJECTED) {
-            report.clear();
+            report.clear(clock.instant());
         }
     }
 
@@ -255,8 +258,10 @@ public class ReportService {
         limiter.check("write:" + userId, 30, Duration.ofMinutes(10));
     }
 
+    /** Rising water is a new claim. Merged into the old one, it would show the lower level. */
     private static String claimKey(NewReport input) {
-        return Stream.of(input.type(), input.lineId(), input.stationId(), input.serviceId(), input.platform())
+        return Stream.of(input.type(), input.lineId(), input.stationId(), input.serviceId(), input.platform(),
+                        input.waterLevel())
                 .map(part -> part == null ? "-" : part.toString())
                 .collect(Collectors.joining("|"));
     }
