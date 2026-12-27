@@ -2,6 +2,7 @@ package com.localpulse.demo;
 
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
@@ -15,6 +16,8 @@ import com.localpulse.common.Stance;
 import com.localpulse.crowd.CrowdService;
 import com.localpulse.crowd.NewReading;
 import com.localpulse.integrity.Position;
+import com.localpulse.lost.LostService;
+import com.localpulse.lost.NewItem;
 import com.localpulse.network.NetworkService;
 import com.localpulse.network.Station;
 import com.localpulse.report.NewReport;
@@ -37,15 +40,17 @@ class DemoData {
     private final CrowdService crowd;
     private final NetworkService network;
     private final JdbcClient jdbc;
+    private final LostService lost;
     private final Clock clock;
 
     DemoData(UserRepository users, ReportService reports, CrowdService crowd, NetworkService network,
-            JdbcClient jdbc, Clock clock) {
+            JdbcClient jdbc, LostService lost, Clock clock) {
         this.users = users;
         this.reports = reports;
         this.crowd = crowd;
         this.network = network;
         this.jdbc = jdbc;
+        this.lost = lost;
         this.clock = clock;
     }
 
@@ -74,6 +79,10 @@ class DemoData {
         report(regulars(1).getFirst(), ReportType.PLATFORM_ISSUE, "central", network.station("ghatkopar"), 1,
                 "Very crowded near the metro stairs");
 
+        item(LostService.Kind.FOUND, LostService.Category.UMBRELLA, "western", "dadar", 4, "Black umbrella on the luggage rack");
+        item(LostService.Kind.LOST, LostService.Category.BAG, "western", "andheri", 7, "Blue lunch bag with a steel tiffin");
+        item(LostService.Kind.FOUND, LostService.Category.DOCUMENTS, "central", "thane", null, "College ID card");
+
         int minute = LocalTime.now(clock).toSecondOfDay() / 60;
         network.departures("western", "dadar", minute - 5, 2).stream()
                 .filter(train -> train.minute() <= minute + 10)
@@ -84,6 +93,11 @@ class DemoData {
                                 new NewReading(train.serviceId(), "dadar", coach, levels[coach - 1], at(dadar)));
                     }
                 });
+    }
+
+    private void item(LostService.Kind kind, LostService.Category category, String line, String station, Integer coach,
+            String description) {
+        lost.post(newcomer(), new NewItem(kind, category, line, station, coach, LocalDate.now(clock), description));
     }
 
     private void confirmed(ReportType type, String line, String stationId, String note) {
