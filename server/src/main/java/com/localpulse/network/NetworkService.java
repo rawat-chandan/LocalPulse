@@ -56,6 +56,10 @@ public class NetworkService {
                 .orElseThrow(() -> ApiException.notFound("Unknown station: " + id));
     }
 
+    public List<Station> stations() {
+        return jdbc.sql("select id, name, name_mr, lat, lon from station").query(Station.class).list();
+    }
+
     public void requireOnLine(String lineId, String stationId) {
         boolean found = jdbc.sql("select exists (select 1 from line_station where line_id = ? and station_id = ?)")
                 .params(lineId, stationId).query(Boolean.class).single();
