@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -40,6 +41,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ReportService {
+
+    private static final Set<ReportType> PLATFORM_NEEDED = Set.of(ReportType.PLATFORM_ISSUE, ReportType.PLATFORM_CHANGE);
 
     private final ReportRepository reports;
     private final EvidenceRepository evidence;
@@ -87,7 +90,11 @@ public class ReportService {
         if (input.type().deniedBySighting() && input.serviceId() == null) {
             throw ApiException.badRequest("Pick the train this report is about.");
         }
-        if (input.type() == ReportType.PLATFORM_ISSUE && input.platform() == null) {
+        if (input.type() == ReportType.PLATFORM_CHANGE && input.serviceId() != null) {
+            network.dueMinute(input.serviceId(), input.stationId())
+                    .orElseThrow(() -> ApiException.badRequest("That train does not stop at this station."));
+        }
+        if (PLATFORM_NEEDED.contains(input.type()) && input.platform() == null) {
             throw ApiException.badRequest("Pick the platform this report is about.");
         }
         if ((input.type() == ReportType.WATERLOGGING) != (input.waterLevel() != null)) {

@@ -77,6 +77,15 @@ export type Suggestion = {
   crowdKnown: boolean;
   exits: { id: string; name: string; coach: number }[];
 };
+export type PlatformChange = {
+  reportId: string;
+  serviceId: string | null;
+  destination: string | null;
+  due: number | null;
+  platform: number;
+  confirmed: boolean;
+  since: string;
+};
 export type AcTrain = {
   serviceId: string;
   direction: 'UP' | 'DOWN';
@@ -207,6 +216,7 @@ export const api = {
   addQueue: (station: string, level: number, position: Position) => call<Queue>(`/api/stations/${station}/queue`, { level, position }),
   journeys: (line: string, from: string, to: string) => call<JourneyOption[]>(`/api/journeys?${new URLSearchParams({ line, from, to })}`),
   acTrains: (line: string, station: string) => call<AcTrain[]>(`/api/stations/${station}/ac-trains?line=${line}`),
+  platformChanges: (line: string, station: string) => call<PlatformChange[]>(`/api/stations/${station}/platform-changes?line=${line}`),
   addCrowd: (body: object) => call<TrainCrowd>('/api/crowd', body),
   requestOtp: (phone: string) => call<{ sent: boolean; demoCode?: string }>('/api/auth/otp', { phone }),
   verifyOtp: (phone: string, code: string) => call<{ token: string }>('/api/auth/verify', { phone, code }),

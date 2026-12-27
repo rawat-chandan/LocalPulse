@@ -18,7 +18,7 @@ export function Board({ departures, forecasts, onPick }: Props) {
             <li key={train.serviceId}>
               <button onClick={() => onPick(train.serviceId)} aria-label={`${clock(train.minute)} to ${train.destination}${train.fast ? ', fast' : ''}${train.ac ? ', AC' : ''}${late > 0 ? `, likely ${late} minutes late` : ''}, see crowd`}>
                 <span>{clock(train.minute).replace(/ .m/, '')}</span>
-                <span className="to">{train.fast && <i>F</i>}{train.ac && <i>AC</i>}{train.destination}{late > 0 && <em>+{late}</em>}</span>
+                <span className="to">{train.fast && <i>F</i>}{train.ac && <i>AC</i>}<span>{train.destination}</span>{late > 0 && <em>+{late}</em>}</span>
                 <span>{wait === 0 ? 'NOW' : wait < 60 ? `${wait} MIN` : `${Math.floor(wait / 60)} H`}</span>
               </button>
             </li>

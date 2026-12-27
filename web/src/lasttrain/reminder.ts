@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { askToNotify, notify } from '../shared/notify';
 import { clock, mumbaiDay, mumbaiMinute } from '../shared/text';
 
 export const WARN_BEFORE_MIN = 20;
@@ -19,17 +20,6 @@ function read(): Reminder | null {
   }
 }
 
-function notify(reminder: Reminder) {
-  if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  try {
-    new Notification(`Last train to ${reminder.destination} at ${clock(reminder.minute)}`, {
-      body: `From ${reminder.stationName}. Sample timetable, check the station board.`, tag: 'last-train',
-    });
-  } catch {
-    // Chrome on Android refuses this outside a service worker. The banner is still there.
-  }
-}
-
 export function useLastTrain() {
   const [reminder, setReminder] = useState(read);
   const [due, setDue] = useState(false);
@@ -42,7 +32,8 @@ export function useLastTrain() {
       setDue(now);
       if (now && localStorage.getItem(NOTIFIED) !== mumbaiDay()) {
         localStorage.setItem(NOTIFIED, mumbaiDay());
-        notify(reminder);
+        void notify(`Last train to ${reminder.destination} at ${clock(reminder.minute)}`,
+          `From ${reminder.stationName}. Sample timetable, check the station board.`, 'last-train');
       }
     };
     check();
@@ -56,8 +47,7 @@ export function useLastTrain() {
     localStorage.removeItem(CLOSED);
     localStorage.removeItem(NOTIFIED);
     setReminder(next);
-    // Asked here, on a tap, because browsers ignore the question at any other time.
-    if (next && 'Notification' in window && Notification.permission === 'default') void Notification.requestPermission();
+    if (next) askToNotify();
   }, []);
 
   const dismiss = useCallback(() => {

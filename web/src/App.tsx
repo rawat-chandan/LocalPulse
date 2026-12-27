@@ -12,6 +12,7 @@ import { SosBanner, SosDialog } from './sos/Sos';
 import { Trains } from './crowd/Trains';
 import { TrustPanel } from './trust/TrustPanel';
 import { WaterCard } from './water/WaterCard';
+import { PlatformAlert } from './platform/PlatformAlert';
 import { QueueCard } from './queue/QueueCard';
 import { LastTrainBanner, LastTrains } from './lasttrain/LastTrains';
 import { useLastTrain } from './lasttrain/reminder';
@@ -191,6 +192,7 @@ export function App() {
         moderator={me?.moderator ?? false}
       />
 
+      {station && <PlatformAlert lineId={lineId} stationId={stationId} stationName={station.name} revision={revision} />}
       {lastTrain.due && <LastTrainBanner reminder={lastTrain.due} onClose={lastTrain.dismiss} />}
 
       <div className="layout">

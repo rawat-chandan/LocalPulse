@@ -329,3 +329,12 @@ legend { padding: 0; margin-bottom: 4px; }
 .state.late, .state.cancelled { color: var(--bad); }
 .state.unknown { color: var(--muted); font-weight: 400; }
 .options button:disabled { opacity: 1; color: inherit; cursor: default; }
+.platform-alert { display: flex; align-items: center; gap: 14px; margin: 0 0 12px; padding: 10px 14px 10px 10px; background: var(--sign); color: var(--ink); border: 3px solid var(--ink); border-radius: 12px; }
+.platform-alert strong { display: grid; justify-items: center; flex: none; min-width: 74px; padding: 4px 8px 6px; background: var(--ink); color: var(--sign); border-radius: 6px; font-size: 2rem; line-height: 1; }
+.platform-alert small { font-size: 0.8rem; font-weight: 400; line-height: 1.5; }
+.platform-alert p { flex: 1; display: grid; margin: 0; line-height: 1.25; }
+.platform-alert span { font-size: 0.9rem; }
+.platform-alert .link { color: var(--ink); }
+.platform-alert.unsure { background: var(--card); color: var(--text); border: 3px dashed var(--sign); }
+.platform-alert.unsure .link { color: var(--text); }
+.board .to { display: flex; align-items: center; } .board .to span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .board .to i, .board .to em { flex: none; } .board .to em { margin-left: 0.5em; }

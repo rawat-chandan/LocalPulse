@@ -56,14 +56,9 @@ public class WaterService {
                 .stations().stream().map(Station::id).toList();
         Map<String, Spot> worst = new LinkedHashMap<>();
         jdbc.sql("""
-                select r.id as report_id, r.station_id, r.water_level as level, r.status = 'VERIFIED' as confirmed,
-                       r.created_at as since
-                from report r join line_station s on s.station_id = r.station_id and s.line_id = :line
-                where r.type = 'WATERLOGGING' and r.expires_at > :now
-                  and (r.status = 'VERIFIED'
-                       or (r.status = 'UNVERIFIED' and not r.confirm_burst
-                           and exists (select 1 from evidence e where e.report_id = r.id and e.stance = 'CONFIRM'
-                                       and e.established and e.location_check = 'NEAR')))
+                select w.id as report_id, w.station_id, w.water_level as level, w.confirmed, w.created_at as since
+                from warning_report w join line_station s on s.station_id = w.station_id and s.line_id = :line
+                where w.type = 'WATERLOGGING' and w.expires_at > :now
                 order by s.seq, confirmed desc, level desc
                 """)
                 .param("line", lineId).param("now", Timestamp.from(clock.instant()))

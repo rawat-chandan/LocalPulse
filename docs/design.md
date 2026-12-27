@@ -110,6 +110,18 @@ cost = walk / 11 + (level - 1) / 3      plus 1 when the coach is nearly impossib
 - It is a formula, not a model: there are only two inputs, and every answer can be explained in one sentence.
 - Exits are **sample data**. Coaches are counted from the city end, because rakes shuttle without turning round.
 
+## Platform change alert
+
+A platform change matters for a few minutes and only to people at that station, so it does not wait in the feed. Everyone
+who has that station open sees a banner, with a vibration, and a notification if they allowed it.
+
+`GET /api/stations/{id}/platform-changes?line=` returns one change per train. Sending a crowd to the wrong platform is an
+easy prank, so new accounts alone never raise the alert. One trusted person near the station raises it as "not confirmed
+yet", and it turns to "confirmed" under the same rules as any other report. A confirmed platform wins over a newer
+claim. It ends after 30 minutes or when commuters say it is over.
+
+Water warnings follow the same rule, so both read the view `warning_report`, and the rule is written once.
+
 ## Ticket queue
 
 People in the line say how long the wait is: under 5 minutes, 5 to 10, 10 to 20, or more. `GET` and

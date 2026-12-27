@@ -69,7 +69,7 @@ export function ReportForm({ station, departures, onStation, onClose, onSubmit }
     );
   }
 
-  const aboutTrain = type === 'DELAY' || NEEDS_TRAIN.includes(type);
+  const aboutTrain = type === 'DELAY' || type === 'PLATFORM_CHANGE' || NEEDS_TRAIN.includes(type);
   const aboutPlatform = type === 'PLATFORM_ISSUE' || type === 'PLATFORM_CHANGE';
 
   const submit = async (event: FormEvent) => {
