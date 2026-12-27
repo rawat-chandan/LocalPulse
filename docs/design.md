@@ -96,6 +96,18 @@ many opposite posts could match: same line and category, at most 3 days apart.
 
 Limits: there are no photos, and no notification while the app is closed.
 
+## Badges and leaderboard
+
+Both are worked out from `trust_event` when asked for, and never stored. They cannot drift from the real history, and
+the daily credit limit and the penalties apply to them without extra code.
+
+- Points are the credits of the last 30 days minus the penalties, so guessing often does not pay.
+- **Nobody is listed unless they pick a name.** Leaving removes it. Reports still never show who made them.
+- Moderators are left out, because their own word settles reports.
+- Names that look official, such as "RPF Dadar", are refused.
+
+Limit: a watcher could compare a listed person's points before and after a report settles and guess they took part.
+
 ## Why no PostGIS
 
 The location check compares one phone with one known station, so a distance formula in Java is enough. PostGIS would
