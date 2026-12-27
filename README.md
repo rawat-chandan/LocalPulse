@@ -19,6 +19,7 @@ A trust score decides how much each voice counts, so a group of fake accounts ca
 - **Coach-wise crowd meter.** Shows how full each coach is and which one is emptiest.
 - **Line map.** Every station on the line, with confirmed and unconfirmed problems marked.
 - **SOS.** Alerts signed-in users near the same station and shows the 139 and 112 helplines. It does not contact the police.
+- **Lost and found.** Posts by line, possible matches marked, and private messages without sharing a number.
 - **Live updates.** Changes reach open pages through server-sent events.
 
 ## Run it
@@ -55,7 +56,7 @@ The cap is lower than the lead that is needed, so no number of new accounts can 
 | Web | React 19, TypeScript, Vite | Small mobile-first client |
 | Tests | JUnit 5, Testcontainers | Run against real PostgreSQL and Redis |
 
-It is one deployable app, split into modules: `auth`, `network`, `trust`, `integrity`, `report`, `crowd`, `live`, `sos`.
+It is one deployable app, split into modules: `auth`, `network`, `trust`, `integrity`, `report`, `crowd`, `live`, `sos`, `lost`.
 
 ## Develop
 

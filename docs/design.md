@@ -84,6 +84,18 @@ within 5 km, on any line. It ends when the sender says so, or after 20 minutes.
 Limits: it reaches only people who have the app open, since there are no push notifications yet. A signed-in user can
 choose any station, so an alert is not hidden from someone who goes looking for it.
 
+## Lost and found
+
+Posts belong to a line and stay up for 14 days or until the owner closes them. `GET /api/lost?line=` also tells owners how
+many opposite posts could match: same line and category, at most 3 days apart.
+
+- **Messages go through the app.** Phone numbers are only stored as a hash, so there is no number to share.
+- **Each person who writes gets a separate conversation.** The owner sees all of them, everyone else only their own.
+- **People are never named**, only "Person 1", and no user id leaves the server.
+- **Fake claims:** finders are told to leave one detail out and ask for it.
+
+Limits: there are no photos, and no notification while the app is closed.
+
 ## Why no PostGIS
 
 The location check compares one phone with one known station, so a distance formula in Java is enough. PostGIS would
