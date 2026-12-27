@@ -297,3 +297,10 @@ legend { padding: 0; margin-bottom: 4px; }
 .rake .here { background: var(--sign); color: var(--ink); border-color: var(--ink); }
 .spots li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border); }
 .spots span { color: var(--muted); text-align: right; }
+.wait { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 8px; border-left: 8px solid var(--border); background: var(--bg); }
+.wait strong { font-size: 1.3rem; }
+.wait span { color: var(--muted); font-size: 0.9rem; text-align: right; }
+.wait.level-1 { border-color: var(--l1); }
+.wait.level-2 { border-color: var(--l2); }
+.wait.level-3 { border-color: var(--l3); }
+.wait.level-4 { border-color: var(--l4); }

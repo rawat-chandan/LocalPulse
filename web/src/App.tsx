@@ -12,6 +12,7 @@ import { SosBanner, SosDialog } from './sos/Sos';
 import { Trains } from './crowd/Trains';
 import { TrustPanel } from './trust/TrustPanel';
 import { WaterCard } from './water/WaterCard';
+import { QueueCard } from './queue/QueueCard';
 import { NOT_COUNTED } from './shared/text';
 
 const TABS = [['reports', 'Updates', 'pulse'], ['trains', 'Crowd', 'train'], ['station', 'Station', 'sign'], ['lost', 'Lost', 'bag'], ['trust', 'Trust', 'shield']] as const;
@@ -88,6 +89,7 @@ export function App() {
     stream.addEventListener('crowd', refresh);
     stream.addEventListener('sos', refresh);
     stream.addEventListener('lost', refresh);
+    stream.addEventListener('queue', refresh);
     const timer = setInterval(refresh, 60_000);
     return () => {
       stream.close();
@@ -254,7 +256,20 @@ export function App() {
             />
           )}
           {tab === 'station' && station && (
-            <ReservedCoaches lineId={lineId} stationId={stationId} stationName={station.name} />
+            <>
+              <QueueCard
+                stationId={stationId}
+                stationName={station.name}
+                revision={revision}
+                onReading={(level) => act(async () => {
+                  const where = await position();
+                  if (!where) return 'Turn on your location to report the queue.';
+                  await api.addQueue(stationId, level, where);
+                  return 'Thanks. Queue updated.';
+                })}
+              />
+              <ReservedCoaches lineId={lineId} stationId={stationId} stationName={station.name} />
+            </>
           )}
           {tab === 'lost' && line && station && (
             <Lost key={lineId} line={line} stationId={stationId} signedIn={signedIn} revision={revision} act={act}

@@ -77,6 +77,7 @@ export type Suggestion = {
   crowdKnown: boolean;
   exits: { id: string; name: string; coach: number }[];
 };
+export type Queue = { level: number | null; readings: number; reliable: boolean; updatedAt: string | null };
 export type ReservedKind = 'LADIES' | 'DISABLED';
 export type PlatformGuide = {
   cars: number;
@@ -181,6 +182,8 @@ export const api = {
   suggest: (train: string, from: string, to: string, exit: string | null, kind: Coach['kind']) =>
     call<Suggestion>(`/api/trains/${train}/coach?${new URLSearchParams({ from, to, kind, ...(exit && { exit }) })}`),
   reservedCoaches: (line: string, station: string) => call<PlatformGuide>(`/api/stations/${station}/reserved-coaches?line=${line}`),
+  queue: (station: string) => call<Queue>(`/api/stations/${station}/queue`),
+  addQueue: (station: string, level: number, position: Position) => call<Queue>(`/api/stations/${station}/queue`, { level, position }),
   addCrowd: (body: object) => call<TrainCrowd>('/api/crowd', body),
   requestOtp: (phone: string) => call<{ sent: boolean; demoCode?: string }>('/api/auth/otp', { phone }),
   verifyOtp: (phone: string, code: string) => call<{ token: string }>('/api/auth/verify', { phone, code }),

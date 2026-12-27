@@ -110,6 +110,16 @@ cost = walk / 11 + (level - 1) / 3      plus 1 when the coach is nearly impossib
 - It is a formula, not a model: there are only two inputs, and every answer can be explained in one sentence.
 - Exits are **sample data**. Coaches are counted from the city end, because rakes shuttle without turning round.
 
+## Ticket queue
+
+People in the line say how long the wait is: under 5 minutes, 5 to 10, 10 to 20, or more. `GET` and
+`POST /api/stations/{id}/queue` read and add it. It is averaged by the same code as the crowd meter (`LevelMeter`), so
+the same rules hold: trusted people weigh more, new accounts share a small cap, one voice per person, and a reading
+fades within 45 minutes. A reading needs a location near the station.
+
+It belongs to the station, not to a line, because all lines share the ticket windows. When a trusted person reports a
+long wait, the app suggests RailOne, the railway app that replaced UTS on 1 March 2026.
+
 ## Ladies and disabled coaches
 
 `GET /api/stations/{id}/reserved-coaches?line=` says where these coaches stop on the platform and which exit is closest,

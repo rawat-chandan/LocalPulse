@@ -68,6 +68,9 @@ public class LocationCheck {
                     union all
                     (select station_id, created_at from crowd_reading
                      where user_id = :user order by created_at desc limit 1)
+                    union all
+                    (select station_id, created_at from queue_reading
+                     where user_id = :user order by created_at desc limit 1)
                 ) seen join station s on s.id = seen.station_id
                 where seen.at > :since
                 """)
