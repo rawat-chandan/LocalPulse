@@ -96,6 +96,20 @@ many opposite posts could match: same line and category, at most 3 days apart.
 
 Limits: there are no photos, and no notification while the app is closed.
 
+## Coach suggestion
+
+`GET /api/trains/{id}/coach?from=&to=&exit=&kind=` picks the coach with the lowest cost:
+
+```
+cost = walk / 11 + (level - 1) / 3      plus 1 when the coach is nearly impossible to board
+```
+
+- Both parts run from 0 to 1, so a full walk along the train weighs as much as a jump from empty to jammed.
+- Only levels backed by a trusted commuter count. Otherwise the coach is treated as middling, so a few new accounts
+  cannot steer people into a coach.
+- It is a formula, not a model: there are only two inputs, and every answer can be explained in one sentence.
+- Exits are **sample data**. Coaches are counted from the city end, because rakes shuttle without turning round.
+
 ## Badges and leaderboard
 
 Both are worked out from `trust_event` when asked for, and never stored. They cannot drift from the real history, and

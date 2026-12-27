@@ -227,6 +227,8 @@ export function App() {
           )}
           {tab === 'trains' && station && (
             <Trains
+              stations={line?.stations ?? []}
+              stationId={stationId}
               departures={departures}
               revision={revision}
               picked={train}

@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react';
-import { api, type Coach, type Departure, type TrainCrowd } from '../shared/api';
+import { api, type Coach, type Departure, type Station, type Suggestion, type TrainCrowd } from '../shared/api';
+import { Icon } from '../shared/icons';
+import { CoachFinder } from './CoachFinder';
 import { LEVELS, clock, mumbaiMinute } from '../shared/text';
 
 type Props = {
+  stations: Station[];
+  stationId: string;
   departures: Departure[];
   revision: number;
   picked: string | undefined;
@@ -15,8 +19,9 @@ const KIND = { GENERAL: '', LADIES: 'Ladies', FIRST: 'First' };
 const describe = (coach: Coach) =>
   coach.level === null ? 'No reports yet' : LEVELS[Math.round(coach.level) - 1] + (coach.reliable ? '' : ', unsure');
 
-export function Trains({ departures, revision, picked, onPick, onReading }: Props) {
+export function Trains({ stations, stationId, departures, revision, picked, onPick, onReading }: Props) {
   const [crowd, setCrowd] = useState<TrainCrowd | null>(null);
+  const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [coach, setCoach] = useState<number | null>(null);
   const next = departures.find((train) => train.minute >= mumbaiMinute()) ?? departures.at(-1);
   const serviceId = departures.some((train) => train.serviceId === picked) ? picked : next?.serviceId;
@@ -32,6 +37,7 @@ export function Trains({ departures, revision, picked, onPick, onReading }: Prop
 
   if (!serviceId) return <p className="empty">No more trains today in the sample timetable.</p>;
 
+  const train = departures.find((item) => item.serviceId === serviceId);
   const selected = crowd?.coaches.find((item) => item.position === coach);
   return (
     <>
@@ -46,15 +52,20 @@ export function Trains({ departures, revision, picked, onPick, onReading }: Prop
 
       {crowd && crowd.serviceId === serviceId && (
         <section aria-label="Crowd by coach">
-          <div className={crowd.emptiest ? 'tip' : 'tip none'}>
-            <h2>{crowd.emptiest ? `Stand at coach ${crowd.emptiest}` : 'Be the first to report the crowd'}</h2>
-            <p>{crowd.emptiest ? 'It is the emptiest general coach right now.' : 'Tap a coach below and say how full it is.'}</p>
-          </div>
+          {train && (
+            <CoachFinder train={train} stations={stations} stationId={stationId} revision={revision} onSuggest={setSuggestion} />
+          )}
+          {!suggestion && (
+            <div className={crowd.emptiest ? 'tip' : 'tip none'}>
+              <h2>{crowd.emptiest ? `Stand at coach ${crowd.emptiest}` : 'Be the first to report the crowd'}</h2>
+              <p>{crowd.emptiest ? 'It is the emptiest general coach right now.' : 'Tap a coach below and say how full it is.'}</p>
+            </div>
+          )}
           <div className="rake">
             {crowd.coaches.map((item) => (
               <button
                 key={item.position}
-                className={`coach ${item.position === crowd.emptiest ? 'best' : ''} level-${item.level === null ? 0 : Math.round(item.level)} ${item.reliable ? '' : 'unsure'}`}
+                className={`coach ${item.position === (suggestion?.coach ?? crowd.emptiest) ? 'best' : ''} level-${item.level === null ? 0 : Math.round(item.level)} ${item.reliable ? '' : 'unsure'}`}
                 aria-pressed={item.position === coach}
                 aria-label={`Coach ${item.position} ${KIND[item.kind]}: ${describe(item)}`}
                 onClick={() => setCoach(item.position)}
@@ -65,6 +76,11 @@ export function Trains({ departures, revision, picked, onPick, onReading }: Prop
               </button>
             ))}
           </div>
+          {suggestion && (
+            <div className="exits" aria-hidden="true">
+              {suggestion.exits.map((exit) => <span key={exit.id} style={{ gridColumn: exit.coach }}><Icon name="exit" /></span>)}
+            </div>
+          )}
           <ul className="legend">
             {LEVELS.map((name, index) => <li key={name}><i className={`level-${index + 1}`} />{name}</li>)}
           </ul>
@@ -83,7 +99,7 @@ export function Trains({ departures, revision, picked, onPick, onReading }: Prop
           )}
         </section>
       )}
-      <p className="hint">Train times and coach positions are sample data, not the official timetable.</p>
+      <p className="hint">Train times, coach positions and exits are sample data, not official.</p>
     </>
   );
 }
