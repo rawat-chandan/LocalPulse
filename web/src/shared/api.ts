@@ -4,6 +4,14 @@ export type Departure = { serviceId: string; direction: 'UP' | 'DOWN'; destinati
 export type Position = { lat: number; lon: number; accuracyM: number };
 export type ReportType =
   | 'DELAY' | 'TRAIN_NOT_ARRIVED' | 'CANCELLED' | 'MEGA_BLOCK' | 'PLATFORM_ISSUE' | 'PLATFORM_CHANGE' | 'WATERLOGGING' | 'OTHER';
+export type SpokenReport = {
+  type: ReportType | null;
+  delayMinutes: number | null;
+  platform: number | null;
+  waterLevel: number | null;
+  stationId: string | null;
+  denied: boolean;
+};
 export type LocationResult = 'NEAR' | 'NO_LOCATION' | 'LOW_ACCURACY' | 'TOO_FAR' | 'IMPOSSIBLE_TRAVEL';
 export type Stance = 'CONFIRM' | 'DENY';
 export type Report = {
@@ -157,6 +165,7 @@ export const api = {
   reports: (line: string, station: string) => call<Report[]>(`/api/reports?line=${line}&station=${station}`),
   lineReports: (line: string) => call<Report[]>(`/api/reports?line=${line}`),
   why: (id: string) => call<Explanation>(`/api/reports/${id}/why`),
+  draft: (text: string) => call<SpokenReport>('/api/reports/draft', { text }),
   submit: (body: object) => call<Report>('/api/reports', body),
   vote: (id: string, stance: Stance, position: Position | null) =>
     call<Report>(`/api/reports/${id}/votes`, { stance, position }),

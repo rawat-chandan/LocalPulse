@@ -285,3 +285,7 @@ legend { padding: 0; margin-bottom: 4px; }
 .water li b { margin-left: auto; font-size: 0.85rem; color: var(--muted); }
 .water li .sure { color: var(--good); }
 .chips.stack { grid-template-columns: 1fr; flex-direction: column; }
+.mic { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 52px; margin: 0 0 12px; background: var(--sign); color: var(--ink); border: 0; border-radius: 8px; font-weight: 800; }
+.mic[aria-pressed='true'] { background: #c81e24; color: #fff; animation: listening 1.2s ease-in-out infinite; }
+.speak .mic { margin: 12px 0; }
+@keyframes listening { 50% { opacity: 0.75; } }

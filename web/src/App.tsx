@@ -310,6 +310,11 @@ export function App() {
         <ReportForm
           station={station}
           departures={departures}
+          onStation={(id) => {
+            const onLine = line?.stations.some((item) => item.id === id) ?? false;
+            if (onLine) pickStation(id);
+            return onLine;
+          }}
           onClose={() => setDialog(null)}
           onSubmit={(body) => act(async () => {
             const result = await api.submit({ ...body, lineId, stationId, position: await position() });
