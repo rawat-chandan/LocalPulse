@@ -116,8 +116,8 @@ cost = walk / 11 + (level - 1) / 3      plus 1 when the coach is nearly impossib
 it from `GET /api/stations/{id}/delays?line=` and keeps the answer in Redis for 2 minutes.
 
 **The numbers are not real yet.** The first model learns from made-up data with rules we wrote ourselves: rush hours,
-rain, quieter Sundays, incidents. On made-up days it had not seen, it is off by 2.0 minutes on average, and assuming the
-usual delay is off by 2.31. That shows the pipeline works. It says nothing about real trains, and the app says so.
+rain, quieter Sundays, incidents. On made-up days it had not seen, it is off by 2.1 minutes on average, and assuming the
+usual delay is off by 2.45. That shows the pipeline works. It says nothing about real trains, and the app says so.
 
 | Choice | Why |
 | --- | --- |
@@ -140,6 +140,26 @@ data are never mixed, and a new model is used only if it beats the baseline on t
 after 30 seconds. Without the weather service, rain counts as unknown, which the model has seen in training.
 
 Rain comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). It needs no key, and is free for non-commercial use only.
+
+## Monsoon mode
+
+A water report says how bad it is: beside the tracks, on the tracks, or trains cannot pass. It is settled by the same
+trust rules as any other report, so a group of new accounts cannot flood a line on the map.
+
+`GET /api/lines/{id}/water` answers two questions.
+
+- **Where is the water?** The worst report per station. Confirmed water is listed, and so is unconfirmed water once one
+  trusted commuter near the station backs it. Anything that arrived in a burst is left out until it is confirmed.
+- **Where may trains stop?** Two stations on each side of confirmed water on the tracks, because trains queue behind it.
+  Two is a rule of thumb, not a measured number. Water beside the tracks warns nobody.
+
+Stations are matched, not lines: water at Kurla shows on both Central and Harbour. Rising water is a new report, because
+merging it into the old one would keep showing the lower level. A report lasts three hours unless commuters end it.
+
+The delay model gets two inputs from the SQL function `water_before`: the worst confirmed level on the line, and how far
+away it is. The live forecast and the training view call the same function, so the model never trains on something it
+could not have known at that moment. In the made-up training data, water adds more delay the closer it is. That is an
+assumption, and real reports replace it.
 
 ## Badges and leaderboard
 
