@@ -1,3 +1,5 @@
+import { sawAnswer, sawNoNetwork } from '../offline/status';
+
 export type Station = { id: string; name: string; nameMr: string; lat: number; lon: number };
 export type Line = { id: string; name: string; color: string; stations: Station[] };
 export type Departure = { serviceId: string; direction: 'UP' | 'DOWN'; destination: string; cars: number; fast: boolean; ac: boolean; minute: number };
@@ -177,11 +179,16 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
   const token = session.get();
   if (token && !path.startsWith('/api/auth')) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  const response = await fetch(path, {
+  const request = fetch(path, {
     method: body === undefined ? 'GET' : 'POST',
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  const response = await request.catch((error) => {
+    sawNoNetwork();
+    throw error;
+  });
+  sawAnswer(response);
   if (!response.ok) {
     if (response.status === 401) session.clear();
     const problem = await response.json().catch(() => null);

@@ -338,3 +338,5 @@ legend { padding: 0; margin-bottom: 4px; }
 .platform-alert.unsure { background: var(--card); color: var(--text); border: 3px dashed var(--sign); }
 .platform-alert.unsure .link { color: var(--text); }
 .board .to { display: flex; align-items: center; } .board .to span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .board .to i, .board .to em { flex: none; } .board .to em { margin-left: 0.5em; }
+.offline { display: grid; margin: 0 0 12px; padding: 10px 14px; background: var(--text); color: var(--bg); border-radius: 10px; font-size: 0.95rem; }
+span.chip { display: inline-flex; align-items: center; min-height: 44px; }

@@ -109,4 +109,16 @@ class HttpTest extends IntegrationTest {
         assertThat(network.lastTrains("western", "virar")).hasSize(1);
         mvc.perform(get("/api/stations/dadar/last-trains?line=western")).andExpect(status().isOk());
     }
+
+    @Test
+    void lateReportKeepsItsOwnTimeOverHttp() throws Exception {
+        String token = signIn(PHONE);
+        var position = at("dadar");
+        String madeAt = clock.instant().minusSeconds(600).toString();
+        send("/api/reports", """
+                {"type":"DELAY","lineId":"western","stationId":"dadar","delayMinutes":10,"madeAt":"%s",
+                 "position":{"lat":%s,"lon":%s,"accuracyM":10}}
+                """.formatted(madeAt, position.lat(), position.lon()), token)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.createdAt").value(madeAt));
+    }
 }

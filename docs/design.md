@@ -246,6 +246,29 @@ to run, and each one has a test sentence. Three cases need care:
   "at", में or the Marathi ending ला.
 - What is not understood stays empty for the person to fill in. The app never guesses a number.
 
+## Offline mode
+
+Networks drop between stations and in crowds, which is when people need the app.
+
+**Reading.** A service worker (`web/public/sw.js`) keeps the app and the last answers on the phone. The network always
+comes first, and saved answers are used only when it fails. A bar then says "No network. Showing updates from 7:02 pm",
+so old news never looks live. Answers about the signed-in person, SOS alerts and private chats are never stored, and
+signing out deletes the rest.
+
+**Reporting.** A report made without network waits on the phone with its time and location, and is sent when the network
+is back. The server handles it with care:
+
+- `madeAt` sets when the report starts and ends, and what the timetable is compared with. A delay from 40 minutes ago
+  lasts 5 more minutes, not 45. One that has already run out is refused.
+- The travel check uses the time the person was there (`evidence.seen_at`), so somebody who sends from three stations
+  later is not taken for a GPS cheat.
+- The burst check uses the time of arrival, so many "late" reports at once still count as a burst.
+- If commuters closed the same report in the meantime, the late one does not reopen it.
+- Sending twice is harmless, because a person counts once per report.
+
+**Limits:** reports are sent when the app is open. A phone could lie about `madeAt`, but that gains nothing: it only makes
+the report end sooner.
+
 ## Badges and leaderboard
 
 Both are worked out from `trust_event` when asked for, and never stored. They cannot drift from the real history, and

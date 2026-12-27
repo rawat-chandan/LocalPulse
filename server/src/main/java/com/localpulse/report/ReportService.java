@@ -3,7 +3,6 @@ package com.localpulse.report;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -79,6 +78,18 @@ public class ReportService {
         this.clock = clock;
     }
 
+    /** A report written without network keeps its own time, as long as it can still matter. */
+    private static Instant madeAt(NewReport input, Instant now) {
+        if (input.madeAt() == null || input.madeAt().isAfter(now)) {
+            // A phone clock that runs ahead must not make a report last longer.
+            return now;
+        }
+        if (!input.madeAt().plus(input.type().lifetime()).isAfter(now)) {
+            throw ApiException.badRequest("It is too old to help anyone now.");
+        }
+        return input.madeAt();
+    }
+
     /** Files a report, or adds a confirmation when someone already reported the same thing. */
     @Transactional
     public ReportView submit(UUID userId, NewReport input) {
@@ -100,16 +111,20 @@ public class ReportService {
         if ((input.type() == ReportType.WATERLOGGING) != (input.waterLevel() != null)) {
             throw ApiException.badRequest("Say how high the water is, for a water report only.");
         }
-        int minute = LocalTime.now(clock).toSecondOfDay() / 60;
+        Instant now = clock.instant();
+        Instant madeAt = madeAt(input, now);
+        int minute = madeAt.atZone(clock.getZone()).toLocalTime().toSecondOfDay() / 60;
         ScheduleCheck.Result schedule = scheduleCheck.check(input.type(), input.lineId(), input.stationId(),
                 input.serviceId(), minute);
 
         lock(input.stationId(), input.type());
-        Instant now = clock.instant();
         String key = claimKey(input);
+        if (reports.endedSince(key, madeAt)) {
+            throw ApiException.conflict("Others said that this is over already.");
+        }
         Report report = reports.findLiveClaim(key, now)
-                .orElseGet(() -> reports.save(new Report(input, key, schedule, now)));
-        return addEvidence(report, userId, Stance.CONFIRM, input.position());
+                .orElseGet(() -> reports.save(new Report(input, key, schedule, madeAt)));
+        return addEvidence(report, userId, Stance.CONFIRM, input.position(), madeAt);
     }
 
     @Transactional
@@ -122,7 +137,7 @@ public class ReportService {
         if (!report.live(clock.instant())) {
             throw ApiException.conflict("This report is closed.");
         }
-        return addEvidence(report, userId, stance, position);
+        return addEvidence(report, userId, stance, position, clock.instant());
     }
 
     @Transactional(readOnly = true)
@@ -177,10 +192,12 @@ public class ReportService {
                 .forEach(this::settleIfDecided);
     }
 
-    private ReportView addEvidence(Report report, UUID userId, Stance stance, Position position) {
+    private ReportView addEvidence(Report report, UUID userId, Stance stance, Position position,
+            Instant seenAt) {
         AppUser user = accounts.get(userId);
         Instant now = clock.instant();
-        LocationCheck.Outcome location = locationCheck.check(userId, network.station(report.getStationId()), position);
+        LocationCheck.Outcome location = locationCheck.check(userId, network.station(report.getStationId()), position,
+                seenAt);
 
         Optional<Evidence> earlier = evidence.findByReportIdAndUserId(report.getId(), userId);
         if (earlier.isPresent() && earlier.get().counts() && !location.result().counts()) {
@@ -188,7 +205,7 @@ public class ReportService {
             throw ApiException.conflict("You already answered from the station. Go back there to change it.");
         }
         Evidence item = earlier.orElseGet(() -> new Evidence(report.getId(), userId));
-        item.set(stance, trust.of(userId, user.getRole()), location, report.getStatus().settled(), now);
+        item.set(stance, trust.of(userId, user.getRole()), location, report.getStatus().settled(), now, seenAt);
         evidence.saveAndFlush(item);
 
         if (report.getStatus().settled()) {
