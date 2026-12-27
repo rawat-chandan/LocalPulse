@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, type Explanation, type Report, type Side } from './api';
+import { api, type Explanation, type Report, type Side } from '../shared/api';
 
 const people = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 

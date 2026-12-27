@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { api, type Leaderboard } from '../api';
+import { api, type Leaderboard } from '../shared/api';
 
 type Props = { signedIn: boolean; revision: number; act: (action: () => Promise<string>) => Promise<void> };
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import type { Report, Stance, Station } from './api';
-import { Icon, TYPE_ICON } from './icons';
-import { STATUS, ago, title } from './text';
+import type { Report, Stance, Station } from '../shared/api';
+import { Icon, TYPE_ICON } from '../shared/icons';
+import { STATUS, ago, title } from '../shared/text';
 import { Why } from './Why';
 
 type Props = {

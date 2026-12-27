@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Departure, SosAlert, SosKind } from './api';
-import { Dialog } from './Dialog';
-import { Icon } from './icons';
-import { ago, clock } from './text';
+import type { Departure, SosAlert, SosKind } from '../shared/api';
+import { Dialog } from '../shared/Dialog';
+import { Icon } from '../shared/icons';
+import { ago, clock } from '../shared/text';
 
 const HOLD_MS = 1500;
 /** Ladies coaches in the sample 12-car layout. */

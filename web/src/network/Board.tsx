@@ -1,5 +1,5 @@
-import type { Departure } from './api';
-import { clock, mumbaiMinute } from './text';
+import type { Departure } from '../shared/api';
+import { clock, mumbaiMinute } from '../shared/text';
 
 /** Next trains, drawn like the indicator over a platform. */
 export function Board({ departures, onPick }: { departures: Departure[]; onPick: (serviceId: string) => void }) {

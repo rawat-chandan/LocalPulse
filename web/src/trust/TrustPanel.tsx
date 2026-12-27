@@ -1,8 +1,8 @@
-import type { Me } from './api';
-import { Badges } from './community/Badges';
-import { Leaders } from './community/Leaders';
-import { Icon } from './icons';
-import { ago } from './text';
+import type { Me } from '../shared/api';
+import { Badges } from '../community/Badges';
+import { Leaders } from '../community/Leaders';
+import { Icon } from '../shared/icons';
+import { ago } from '../shared/text';
 
 /** Matches established-weight in the server config: from here on, a voice is no longer "new". */
 const ESTABLISHED = 10;

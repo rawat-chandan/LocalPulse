@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { api, type Coach, type Departure, type TrainCrowd } from './api';
-import { LEVELS, clock, mumbaiMinute } from './text';
+import { api, type Coach, type Departure, type TrainCrowd } from '../shared/api';
+import { LEVELS, clock, mumbaiMinute } from '../shared/text';
 
 type Props = {
   departures: Departure[];

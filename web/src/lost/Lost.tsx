@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { api, type Chat, type Line, type LostCategory, type LostItem, type LostKind } from './api';
-import { Dialog } from './Dialog';
-import { Icon } from './icons';
-import { CATEGORIES, ago, mumbaiDay } from './text';
+import { api, type Chat, type Line, type LostCategory, type LostItem, type LostKind } from '../shared/api';
+import { Dialog } from '../shared/Dialog';
+import { Icon } from '../shared/icons';
+import { CATEGORIES, ago, mumbaiDay } from '../shared/text';
 
 type Act = (action: () => Promise<string>) => Promise<void>;
 type Props = {
