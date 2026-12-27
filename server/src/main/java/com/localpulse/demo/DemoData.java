@@ -22,6 +22,8 @@ import com.localpulse.lost.LostService;
 import com.localpulse.lost.NewItem;
 import com.localpulse.network.NetworkService;
 import com.localpulse.network.Station;
+import com.localpulse.queue.NewQueueReading;
+import com.localpulse.queue.QueueService;
 import com.localpulse.report.NewReport;
 import com.localpulse.report.ReportService;
 import com.localpulse.report.ReportView;
@@ -31,15 +33,17 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Made-up commuters and reports, so a fresh demo has something to show. Goes through the real services. */
 @Component
-@Profile("demo")
+@Profile("demo | showcase")
 class DemoData {
 
     private final UserRepository users;
     private final ReportService reports;
     private final CrowdService crowd;
+    private final QueueService queue;
     private final NetworkService network;
     private final JdbcClient jdbc;
     private final LostService lost;
@@ -47,7 +51,7 @@ class DemoData {
     private final Clock clock;
 
     DemoData(UserRepository users, ReportService reports, CrowdService crowd, NetworkService network,
-            JdbcClient jdbc, LostService lost, CommunityService community, Clock clock) {
+            JdbcClient jdbc, LostService lost, CommunityService community, QueueService queue, Clock clock) {
         this.users = users;
         this.reports = reports;
         this.crowd = crowd;
@@ -55,6 +59,7 @@ class DemoData {
         this.jdbc = jdbc;
         this.lost = lost;
         this.community = community;
+        this.queue = queue;
         this.clock = clock;
     }
 
@@ -93,7 +98,13 @@ class DemoData {
         item(LostService.Kind.LOST, LostService.Category.BAG, "western", "andheri", 7, "Blue lunch bag with a steel tiffin");
         item(LostService.Kind.FOUND, LostService.Category.DOCUMENTS, "central", "thane", null, "College ID card");
 
+        dadarRegulars.subList(0, 3).forEach(user -> queue.add(user, "dadar", new NewQueueReading(3, at(dadar))));
+
         int minute = LocalTime.now(clock).toSecondOfDay() / 60;
+        network.departures("western", "dadar", minute, NetworkService.NEXT_TRAINS).stream()
+                .filter(NetworkService.Departure::ac).findFirst()
+                .ifPresent(train -> dadarRegulars.subList(0, 2).forEach(user -> reports.submit(user, new NewReport(
+                        ReportType.DELAY, "western", "dadar", train.serviceId(), null, 12, "Demo: held at Mahim", at(dadar)))));
         network.departures("western", "dadar", minute - 5, 2).stream()
                 .filter(train -> train.minute() <= minute + 10)
                 .forEach(train -> {
@@ -103,6 +114,12 @@ class DemoData {
                                 new NewReading(train.serviceId(), "dadar", coach, levels[coach - 1], at(dadar)));
                     }
                 });
+    }
+
+    /** Empties everything people wrote. The network and the timetable stay. */
+    @Transactional
+    public void clear() {
+        jdbc.sql("truncate app_user, report cascade").update();
     }
 
     /** A made-up month of results, so the leaderboard is not empty. */

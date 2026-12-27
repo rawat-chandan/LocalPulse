@@ -25,6 +25,13 @@ interface ReportRepository extends JpaRepository<Report, UUID> {
             """)
     Optional<Report> findLiveClaim(String claimKey, Instant now);
 
+    /** Whether commuters closed this claim after the given moment. */
+    @Query("""
+            select count(r) > 0 from Report r where r.claimKey = :claimKey and (r.clearedAt > :moment
+            or (r.status = com.localpulse.report.ReportStatus.REJECTED and r.settledAt > :moment))
+            """)
+    boolean endedSince(String claimKey, Instant moment);
+
     @Query("""
             select r from Report r where r.stationId = :stationId and r.type = :type and r.expiresAt > :now
             and r.settledAt is null

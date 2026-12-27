@@ -1,12 +1,15 @@
 import { useState, type FormEvent } from 'react';
-import type { Departure, ReportType, Station } from '../shared/api';
+import type { Departure, ReportType, SpokenReport, Station } from '../shared/api';
 import { Dialog } from '../shared/Dialog';
 import { Icon, TYPE_ICON } from '../shared/icons';
+import { Speak } from './Speak';
 import { REPORT_TYPES, WATER_LEVELS, clock } from '../shared/text';
 
 type Props = {
   station: Station;
   departures: Departure[];
+  /** Moves to another station of this line. Tells whether it is on the line. */
+  onStation: (id: string) => boolean;
   onClose: () => void;
   onSubmit: (body: object) => Promise<void>;
 };
@@ -15,18 +18,45 @@ const TYPES = Object.keys(REPORT_TYPES) as ReportType[];
 const NEEDS_TRAIN: ReportType[] = ['TRAIN_NOT_ARRIVED', 'CANCELLED'];
 const DELAYS = [5, 10, 15, 20, 30, 45];
 
-export function ReportForm({ station, departures, onClose, onSubmit }: Props) {
+export function ReportForm({ station, departures, onStation, onClose, onSubmit }: Props) {
   const [type, setType] = useState<ReportType | null>(null);
   const [serviceId, setServiceId] = useState('');
   const [platform, setPlatform] = useState('');
   const [delay, setDelay] = useState<number | null>(null);
   const [water, setWater] = useState(2);
   const [note, setNote] = useState('');
+  const [speaking, setSpeaking] = useState(false);
+  const [heard, setHeard] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const fillIn = (draft: SpokenReport, text: string) => {
+    const moved = !draft.stationId || onStation(draft.stationId);
+    setSpeaking(false);
+    setType(draft.type);
+    setDelay(draft.delayMinutes);
+    setPlatform(draft.platform ? String(draft.platform) : '');
+    setWater(draft.waterLevel ?? 2);
+    setNote(text);
+    setHeard(draft.denied ? 'It sounds like there is no problem. If there is one, pick it here.'
+      : !draft.type ? 'We could not tell what happened. Pick it here, your words are kept.'
+      : moved ? 'Filled in from your words. Please check it.'
+      : 'The station you named is not on this line. Please check the station.');
+  };
+
+  if (speaking) {
+    return (
+      <Dialog title="Say what is happening" onClose={onClose}>
+        <Speak onDraft={fillIn} />
+        <button type="button" className="link" onClick={() => setSpeaking(false)}>Pick from the list instead</button>
+      </Dialog>
+    );
+  }
 
   if (!type) {
     return (
       <Dialog title={`What is happening at ${station.name}?`} onClose={onClose}>
+        {heard && <p className="warning" role="status">{heard}</p>}
+        <button type="button" className="mic" onClick={() => setSpeaking(true)}><Icon name="mic" /> Say it in हिंदी, मराठी or English</button>
         <div className="types">
           {TYPES.map((id) => (
             <button key={id} type="button" onClick={() => setType(id)}>
@@ -39,7 +69,7 @@ export function ReportForm({ station, departures, onClose, onSubmit }: Props) {
     );
   }
 
-  const aboutTrain = type === 'DELAY' || NEEDS_TRAIN.includes(type);
+  const aboutTrain = type === 'DELAY' || type === 'PLATFORM_CHANGE' || NEEDS_TRAIN.includes(type);
   const aboutPlatform = type === 'PLATFORM_ISSUE' || type === 'PLATFORM_CHANGE';
 
   const submit = async (event: FormEvent) => {
@@ -59,7 +89,8 @@ export function ReportForm({ station, departures, onClose, onSubmit }: Props) {
   return (
     <Dialog title={REPORT_TYPES[type]} onClose={onClose}>
       <form onSubmit={submit}>
-        <p className="meta">At {station.name}. <button type="button" className="link" onClick={() => setType(null)}>Change what happened</button></p>
+        {heard && <p className="warning" role="status">{heard}</p>}
+        <p className="meta">At {station.name}. <button type="button" className="link" onClick={() => { setType(null); setHeard(''); }}>Change what happened</button></p>
         {aboutTrain && (
           <label>
             Train
@@ -75,7 +106,7 @@ export function ReportForm({ station, departures, onClose, onSubmit }: Props) {
           <fieldset>
             <legend>How late, in minutes?</legend>
             <div className="chips">
-              {DELAYS.map((minutes) => (
+              {(delay && !DELAYS.includes(delay) ? [...DELAYS.slice(0, 5), delay] : DELAYS).map((minutes) => (
                 <button key={minutes} type="button" aria-pressed={delay === minutes}
                   onClick={() => setDelay(delay === minutes ? null : minutes)}>{minutes}</button>
               ))}

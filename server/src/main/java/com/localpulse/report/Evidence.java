@@ -33,6 +33,7 @@ public class Evidence {
     private Integer distanceM;
     private boolean afterSettled;
     private Instant createdAt;
+    private Instant seenAt;
 
     protected Evidence() {
     }
@@ -43,7 +44,8 @@ public class Evidence {
         this.userId = userId;
     }
 
-    void set(Stance stance, Trust trust, LocationCheck.Outcome location, boolean afterSettled, Instant now) {
+    void set(Stance stance, Trust trust, LocationCheck.Outcome location, boolean afterSettled, Instant now,
+            Instant seenAt) {
         this.stance = stance;
         this.weight = trust.weight();
         this.established = trust.established();
@@ -52,6 +54,7 @@ public class Evidence {
         this.distanceM = location.distanceM();
         this.afterSettled = afterSettled;
         this.createdAt = now;
+        this.seenAt = seenAt;
     }
 
     boolean counts() {

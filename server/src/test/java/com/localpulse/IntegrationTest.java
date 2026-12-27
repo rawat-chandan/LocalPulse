@@ -57,7 +57,7 @@ abstract class IntegrationTest {
 
     @BeforeEach
     void reset() {
-        jdbc.sql("truncate lost_message, lost_chat, lost_item, sos_response, sos_alert, evidence, report, crowd_reading, trust_event, trust_profile, app_user").update();
+        jdbc.sql("truncate lost_message, lost_chat, lost_item, sos_response, sos_alert, evidence, report, crowd_reading, queue_reading, trust_event, trust_profile, app_user").update();
         redis.execute((RedisCallback<Void>) connection -> {
             connection.serverCommands().flushAll();
             return null;
@@ -141,6 +141,7 @@ abstract class IntegrationTest {
         }
 
         @Bean
+        @Primary
         Inbox inbox() {
             return new Inbox();
         }

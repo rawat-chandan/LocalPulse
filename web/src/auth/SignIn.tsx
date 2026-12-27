@@ -4,7 +4,7 @@ import { Dialog } from '../shared/Dialog';
 
 const RESEND_AFTER = 30;
 
-export function SignIn({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+export function SignIn({ guests, onClose, onDone }: { guests: boolean; onClose: () => void; onDone: () => void }) {
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
@@ -49,6 +49,21 @@ export function SignIn({ onClose, onDone }: { onClose: () => void; onDone: () =>
     }
     onDone();
   });
+
+  if (guests) {
+    return (
+      <Dialog title="Try LocalPulse" onClose={onClose}>
+        <p>This is a public demo with made-up reports. No phone number is needed.</p>
+        <p className="meta">You get a new account. New accounts count for almost nothing until they have been right a few times, and that is the point: open "Why?" on your report to see it.</p>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="primary" autoFocus disabled={busy} onClick={() => run(async () => {
+          session.set((await api.guest()).token);
+          onDone();
+        })}>{busy ? 'One moment' : 'Continue as a guest'}</button>
+        <p className="hint">Do not write anything private. Everything is deleted every two hours.</p>
+      </Dialog>
+    );
+  }
 
   const submit = (event: FormEvent) => {
     event.preventDefault();

@@ -1,0 +1,47 @@
+# The public showcase on one small server, x86 or ARM. See docs/hosting.md.
+services:
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    # Gets and renews the HTTPS certificate by itself. Location and offline mode need HTTPS.
+    command: caddy reverse-proxy --from ${SITE:?set SITE to your domain} --to app:8080
+    volumes: ["certificates:/data"]
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: showcase
+      JWT_SECRET: ${JWT_SECRET:?make one with openssl rand -hex 32}
+      PHONE_PEPPER: ${PHONE_PEPPER:?make one with openssl rand -hex 32}
+      WEB_ORIGINS: ${WEB_ORIGINS:-}
+      DATABASE_URL: jdbc:postgresql://db:5432/localpulse
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?make one with openssl rand -hex 32}
+      REDIS_HOST: redis
+      DELAY_MODEL_URL: http://ml:8000
+      JAVA_TOOL_OPTIONS: -Xmx512m
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_started }
+  # No training database here: visitors play with the reports, and a model must not learn from that.
+  ml:
+    build: ml
+    restart: unless-stopped
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: localpulse
+      POSTGRES_USER: localpulse
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+    volumes: ["data:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U localpulse"]
+      interval: 2s
+      retries: 30
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+volumes:
+  certificates:
+  data:

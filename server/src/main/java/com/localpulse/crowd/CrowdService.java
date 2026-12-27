@@ -19,6 +19,7 @@ import com.localpulse.integrity.LocationCheck;
 import com.localpulse.integrity.Position;
 import com.localpulse.live.LiveEvent;
 import com.localpulse.network.NetworkService;
+import com.localpulse.trust.LevelMeter;
 import com.localpulse.trust.Trust;
 import com.localpulse.trust.TrustService;
 
@@ -38,11 +39,6 @@ public class CrowdService {
     /** @param emptiest general coach with the lowest reliable level, or null */
     public record TrainCrowd(String serviceId, String destination, List<CoachCrowd> coaches, Integer emptiest) {
     }
-
-    private static final Duration WINDOW = Duration.ofMinutes(45);
-    private static final double FRESHNESS_MIN = 15;
-    /** New accounts together add at most this much weight to a coach. */
-    private static final double NEW_ACCOUNT_CAP = 0.1;
 
     private final JdbcClient jdbc;
     private final NetworkService network;
@@ -97,7 +93,7 @@ public class CrowdService {
         return crowd(train.id());
     }
 
-    private record Reading(int coach, int level, double weight, boolean established) {
+    private record Reading(int coach, LevelMeter.Reading said) {
     }
 
     @Transactional(readOnly = true)
@@ -111,12 +107,10 @@ public class CrowdService {
                 where service_id = ? and service_date = ? and created_at > ?
                 order by user_id, coach, created_at desc
                 """)
-                .params(serviceId, LocalDate.now(clock), Timestamp.from(now.minus(WINDOW)))
-                .query((rs, row) -> {
-                    double age = Duration.between(rs.getTimestamp("created_at").toInstant(), now).toSeconds() / 60.0;
-                    return new Reading(rs.getInt("coach"), rs.getInt("level"),
-                            rs.getDouble("weight") * Math.exp(-age / FRESHNESS_MIN), rs.getBoolean("established"));
-                })
+                .params(serviceId, LocalDate.now(clock), Timestamp.from(now.minus(LevelMeter.WINDOW)))
+                .query((rs, row) -> new Reading(rs.getInt("coach"), new LevelMeter.Reading(rs.getInt("level"),
+                        rs.getDouble("weight"), rs.getBoolean("established"),
+                        Duration.between(rs.getTimestamp("created_at").toInstant(), now))))
                 .list().stream().collect(Collectors.groupingBy(Reading::coach));
 
         List<CoachCrowd> coaches = network.coaches(train.cars()).stream()
@@ -130,18 +124,7 @@ public class CrowdService {
     }
 
     private static CoachCrowd summarise(NetworkService.Coach coach, List<Reading> readings) {
-        double fresh = readings.stream().filter(r -> !r.established()).mapToDouble(Reading::weight).sum();
-        double scale = fresh > NEW_ACCOUNT_CAP ? NEW_ACCOUNT_CAP / fresh : 1;
-        double trusted = 0;
-        double total = 0;
-        double sum = 0;
-        for (Reading reading : readings) {
-            double weight = reading.weight() * (reading.established() ? 1 : scale);
-            total += weight;
-            trusted += reading.established() ? weight : 0;
-            sum += weight * reading.level();
-        }
-        Double level = total > 0 ? Math.round(sum / total * 10) / 10.0 : null;
-        return new CoachCrowd(coach.position(), coach.kind(), level, readings.size(), trusted > NEW_ACCOUNT_CAP);
+        LevelMeter.Level level = LevelMeter.of(readings.stream().map(Reading::said).toList());
+        return new CoachCrowd(coach.position(), coach.kind(), level.value(), level.readings(), level.reliable());
     }
 }

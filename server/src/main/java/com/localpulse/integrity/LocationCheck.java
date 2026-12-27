@@ -43,6 +43,11 @@ public class LocationCheck {
     }
 
     public Outcome check(UUID userId, Station station, Position position) {
+        return check(userId, station, position, clock.instant());
+    }
+
+    /** @param at when the user was there, which is earlier than now for a report written without network */
+    public Outcome check(UUID userId, Station station, Position position, Instant at) {
         if (position == null) {
             return new Outcome(Result.NO_LOCATION, null);
         }
@@ -55,18 +60,21 @@ public class LocationCheck {
         if (distance > allowed) {
             return new Outcome(Result.TOO_FAR, rounded);
         }
-        return new Outcome(travelledTooFast(userId, station) ? Result.IMPOSSIBLE_TRAVEL : Result.NEAR, rounded);
+        return new Outcome(travelledTooFast(userId, station, at) ? Result.IMPOSSIBLE_TRAVEL : Result.NEAR, rounded);
     }
 
     /** Compares with the last station this user was accepted at. A faked GPS tends to jump across the city. */
-    private boolean travelledTooFast(UUID userId, Station station) {
-        Instant now = clock.instant();
+    private boolean travelledTooFast(UUID userId, Station station, Instant now) {
         return jdbc.sql("""
                 select s.lat, s.lon, seen.at from (
-                    (select r.station_id, e.created_at as at from evidence e join report r on r.id = e.report_id
-                     where e.user_id = :user and e.location_check = 'NEAR' order by e.created_at desc limit 1)
+                    (select r.station_id, coalesce(e.seen_at, e.created_at) as at from evidence e join report r on r.id = e.report_id
+                     where e.user_id = :user and e.location_check = 'NEAR'
+                     order by coalesce(e.seen_at, e.created_at) desc limit 1)
                     union all
                     (select station_id, created_at from crowd_reading
+                     where user_id = :user order by created_at desc limit 1)
+                    union all
+                    (select station_id, created_at from queue_reading
                      where user_id = :user order by created_at desc limit 1)
                 ) seen join station s on s.id = seen.station_id
                 where seen.at > :since
@@ -83,7 +91,7 @@ public class LocationCheck {
         // The user can be anywhere inside either radius, so only the gap between the circles is certain.
         double certainM = Geo.distanceM(last.lat(), last.lon(), station.lat(), station.lon())
                 - 2 * (properties.stationRadiusM() + ACCURACY_ALLOWANCE_M);
-        double hours = Math.max(1, Duration.between(last.at(), now).toSeconds()) / 3600.0;
+        double hours = Math.max(1, Math.abs(Duration.between(last.at(), now).toSeconds())) / 3600.0;
         return certainM > 0 && certainM / 1000 / hours > properties.maxSpeedKmh();
     }
 }

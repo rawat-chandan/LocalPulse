@@ -98,4 +98,27 @@ class HttpTest extends IntegrationTest {
         var request = post(path).contentType(MediaType.APPLICATION_JSON).content(json);
         return mvc.perform(token == null ? request : request.header("Authorization", "Bearer " + token));
     }
+
+    @Test
+    void lastTrainsLeaveInEachDirection() throws Exception {
+        assertThat(network.lastTrains("western", "dadar")).extracting(train -> train.direction())
+                .containsExactlyInAnyOrder("UP", "DOWN");
+        assertThat(network.lastTrains("western", "dadar")).allSatisfy(last ->
+                assertThat(network.departures("western", "dadar", last.minute() + 1, 50))
+                        .noneMatch(train -> train.direction().equals(last.direction())));
+        assertThat(network.lastTrains("western", "virar")).hasSize(1);
+        mvc.perform(get("/api/stations/dadar/last-trains?line=western")).andExpect(status().isOk());
+    }
+
+    @Test
+    void lateReportKeepsItsOwnTimeOverHttp() throws Exception {
+        String token = signIn(PHONE);
+        var position = at("dadar");
+        String madeAt = clock.instant().minusSeconds(600).toString();
+        send("/api/reports", """
+                {"type":"DELAY","lineId":"western","stationId":"dadar","delayMinutes":10,"madeAt":"%s",
+                 "position":{"lat":%s,"lon":%s,"accuracyM":10}}
+                """.formatted(madeAt, position.lat(), position.lon()), token)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.createdAt").value(madeAt));
+    }
 }

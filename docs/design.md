@@ -110,6 +110,72 @@ cost = walk / 11 + (level - 1) / 3      plus 1 when the coach is nearly impossib
 - It is a formula, not a model: there are only two inputs, and every answer can be explained in one sentence.
 - Exits are **sample data**. Coaches are counted from the city end, because rakes shuttle without turning round.
 
+## Platform change alert
+
+A platform change matters for a few minutes and only to people at that station, so it does not wait in the feed. Everyone
+who has that station open sees a banner, with a vibration, and a notification if they allowed it.
+
+`GET /api/stations/{id}/platform-changes?line=` returns one change per train. Sending a crowd to the wrong platform is an
+easy prank, so new accounts alone never raise the alert. One trusted person near the station raises it as "not confirmed
+yet", and it turns to "confirmed" under the same rules as any other report. A confirmed platform wins over a newer
+claim. It ends after 30 minutes or when commuters say it is over.
+
+Water warnings follow the same rule, so both read the view `warning_report`, and the rule is written once.
+
+## Ticket queue
+
+People in the line say how long the wait is: under 5 minutes, 5 to 10, 10 to 20, or more. `GET` and
+`POST /api/stations/{id}/queue` read and add it. It is averaged by the same code as the crowd meter (`LevelMeter`), so
+the same rules hold: trusted people weigh more, new accounts share a small cap, one voice per person, and a reading
+fades within 45 minutes. A reading needs a location near the station.
+
+It belongs to the station, not to a line, because all lines share the ticket windows. When a trusted person reports a
+long wait, the app suggests RailOne, the railway app that replaced UTS on 1 March 2026.
+
+## Last train
+
+`GET /api/stations/{id}/last-trains?line=` gives the last train in each direction. A person can ask for a warning 20
+minutes before one of them. The choice stays on the phone, because the server has no need to know when somebody goes
+home. The app checks the clock every 20 seconds and shows a banner, and a notification if the person allowed it.
+
+**Limits:** the warning works only while the app is open, and the timetable is sample data, so the app says not to rely
+on it for a real journey.
+
+## Ladies and disabled coaches
+
+`GET /api/stations/{id}/reserved-coaches?line=` says where these coaches stop on the platform and which exit is closest,
+so nobody has to run along a train that is about to leave. It needs no train, because a rake keeps its order all day.
+Trains do not turn round, so coach 1 is always at the city end.
+
+A ladies coach is a whole coach and lives in `coach_layout`. A disabled compartment is part of a coach, so it has its own
+table, `reserved_compartment`. **Both are sample data.** The only source found is the signs painted on each platform, and
+the app tells people to follow those.
+
+## Fast or slow
+
+`GET /api/journeys?line=&from=&to=` lists the trains still to leave, the one that arrives first on top. A fast train that
+runs late can lose to a slow one that does not, so the delay decides, not the name. The delay comes from the best source
+there is, and the app says which:
+
+1. **Commuters today.** A confirmed report about that train, or a trusted person on board. Someone who says how full
+   coach 4 is must be in it, so the train was at that station at that minute.
+2. **The delay model**, when nobody has said anything.
+3. **The timetable alone**, when the model is off.
+
+A late train is taken to stay as late as it is, which is simple and usually close. Cancelled trains are left out once
+the report is confirmed. The fast trains are sample data like the slow ones: they leave every 20 minutes, skip the small
+stations and run at 45 km/h.
+
+## AC trains
+
+AC trains are few, so waiting for one only pays if it is coming. `GET /api/stations/{id}/ac-trains?line=` lists only
+those, each with what commuters said in the last hour: on time, late by how much, cancelled, or **unknown**. A train that
+nobody mentioned is shown as unknown, never as on time. The status comes from the same place as in "Fast or slow", but
+without the forecast, because a guess would look like news here. A train that is more than 15 minutes over its time
+without a word is dropped from the list.
+
+Which trains are AC is sample data. Newspapers list some new timings, but no complete public list was found.
+
 ## Delay forecast
 
 `ml/` is a small Python service with one job: given the next trains at a station, how late will each be? The app calls
@@ -160,6 +226,48 @@ The delay model gets two inputs from the SQL function `water_before`: the worst 
 away it is. The live forecast and the training view call the same function, so the model never trains on something it
 could not have known at that moment. In the made-up training data, water adds more delay the closer it is. That is an
 assumption, and real reports replace it.
+
+## Voice report
+
+Typing on a crowded platform is slow, so a report can be spoken in Hindi, Marathi or English.
+
+1. The browser turns speech into text. It is free and needs no account. Some browsers send
+   the sound to a web service to do it, and the app says so. The sound never reaches LocalPulse. A browser without speech
+   recognition shows a text box instead.
+2. `POST /api/reports/draft` reads the sentence and returns a draft: what happened, minutes, platform, water level,
+   station. It stores nothing.
+3. The person sees the filled form and presses Send. Only then is it a report, with the same checks as any other.
+
+The sentence is read with word lists, not a language model. There are only a few things to report, the rules cost nothing
+to run, and each one has a test sentence. Three cases need care:
+
+- "The train is **not** late" is not a report of a delay.
+- "The **Kalyan** train is late" does not mean that the person is at Kalyan. A station counts only with a word such as
+  "at", में or the Marathi ending ला.
+- What is not understood stays empty for the person to fill in. The app never guesses a number.
+
+## Offline mode
+
+Networks drop between stations and in crowds, which is when people need the app.
+
+**Reading.** A service worker (`web/public/sw.js`) keeps the app and the last answers on the phone. The network always
+comes first, and saved answers are used only when it fails. A bar then says "No network. Showing updates from 7:02 pm",
+so old news never looks live. Answers about the signed-in person, SOS alerts and private chats are never stored, and
+signing out deletes the rest.
+
+**Reporting.** A report made without network waits on the phone with its time and location, and is sent when the network
+is back. The server handles it with care:
+
+- `madeAt` sets when the report starts and ends, and what the timetable is compared with. A delay from 40 minutes ago
+  lasts 5 more minutes, not 45. One that has already run out is refused.
+- The travel check uses the time the person was there (`evidence.seen_at`), so somebody who sends from three stations
+  later is not taken for a GPS cheat.
+- The burst check uses the time of arrival, so many "late" reports at once still count as a burst.
+- If commuters closed the same report in the meantime, the late one does not reopen it.
+- Sending twice is harmless, because a person counts once per report.
+
+**Limits:** reports are sent when the app is open. A phone could lie about `madeAt`, but that gains nothing: it only makes
+the report end sooner.
 
 ## Badges and leaderboard
 

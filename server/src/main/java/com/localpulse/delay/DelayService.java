@@ -59,7 +59,6 @@ public class DelayService {
     }
 
     private static final Logger log = LoggerFactory.getLogger(DelayService.class);
-    private static final int NEXT_TRAINS = 16;
 
     private final DelayModelClient model;
     private final DelayProperties properties;
@@ -109,7 +108,7 @@ public class DelayService {
             return Forecasts.NONE;
         }
         int minute = LocalTime.now(clock).toSecondOfDay() / 60;
-        List<Departure> trains = network.departures(lineId, stationId, minute - 20, NEXT_TRAINS);
+        List<Departure> trains = network.departures(lineId, stationId, minute - 20, NetworkService.NEXT_TRAINS);
         if (trains.isEmpty()) {
             return Forecasts.NONE;
         }

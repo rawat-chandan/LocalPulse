@@ -1,9 +1,19 @@
+import { sawAnswer, sawNoNetwork } from '../offline/status';
+
 export type Station = { id: string; name: string; nameMr: string; lat: number; lon: number };
 export type Line = { id: string; name: string; color: string; stations: Station[] };
-export type Departure = { serviceId: string; direction: 'UP' | 'DOWN'; destination: string; cars: number; minute: number };
+export type Departure = { serviceId: string; direction: 'UP' | 'DOWN'; destination: string; cars: number; fast: boolean; ac: boolean; minute: number };
 export type Position = { lat: number; lon: number; accuracyM: number };
 export type ReportType =
   | 'DELAY' | 'TRAIN_NOT_ARRIVED' | 'CANCELLED' | 'MEGA_BLOCK' | 'PLATFORM_ISSUE' | 'PLATFORM_CHANGE' | 'WATERLOGGING' | 'OTHER';
+export type SpokenReport = {
+  type: ReportType | null;
+  delayMinutes: number | null;
+  platform: number | null;
+  waterLevel: number | null;
+  stationId: string | null;
+  denied: boolean;
+};
 export type LocationResult = 'NEAR' | 'NO_LOCATION' | 'LOW_ACCURACY' | 'TOO_FAR' | 'IMPOSSIBLE_TRAVEL';
 export type Stance = 'CONFIRM' | 'DENY';
 export type Report = {
@@ -69,6 +79,44 @@ export type Suggestion = {
   crowdKnown: boolean;
   exits: { id: string; name: string; coach: number }[];
 };
+export type PlatformChange = {
+  reportId: string;
+  serviceId: string | null;
+  destination: string | null;
+  due: number | null;
+  platform: number;
+  confirmed: boolean;
+  since: string;
+};
+export type AcTrain = {
+  serviceId: string;
+  direction: 'UP' | 'DOWN';
+  destination: string;
+  fast: boolean;
+  minute: number;
+  state: 'ON_TIME' | 'LATE' | 'CANCELLED' | 'UNKNOWN';
+  late: number | null;
+  seenAt: string | null;
+  at: string | null;
+};
+export type JourneyOption = {
+  serviceId: string;
+  destination: string;
+  fast: boolean;
+  leaves: number;
+  arrives: number;
+  delay: number;
+  source: 'REPORTS' | 'FORECAST' | 'TIMETABLE';
+};
+export type Queue = { level: number | null; readings: number; reliable: boolean; updatedAt: string | null };
+export type ReservedKind = 'LADIES' | 'DISABLED';
+export type PlatformGuide = {
+  cars: number;
+  cityEnd: string;
+  farEnd: string;
+  exits: { id: string; name: string; coach: number }[];
+  spots: { kind: ReservedKind; coach: number; exit: string; walk: number }[];
+};
 export type Reason = 'PLACE' | 'TIME' | 'REPORTS' | 'RAIN' | 'WATER';
 export type Forecast = { serviceId: string; minutes: number; upper: number; reasons: Record<Reason, number> };
 export type Forecasts = {
@@ -112,6 +160,9 @@ export type Me = {
   history: { reportId: string; outcome: 'CORRECT' | 'WRONG'; amount: number; at: string }[];
 };
 
+/** Empty when the API is on the same site as this page. */
+export const API = import.meta.env.VITE_API_URL ?? '';
+
 const TOKEN_KEY = 'localpulse.token';
 
 export const session = {
@@ -131,11 +182,16 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
   const token = session.get();
   if (token && !path.startsWith('/api/auth')) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  const response = await fetch(path, {
+  const request = fetch(API + path, {
     method: body === undefined ? 'GET' : 'POST',
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  const response = await request.catch((error) => {
+    sawNoNetwork();
+    throw error;
+  });
+  sawAnswer(response);
   if (!response.ok) {
     if (response.status === 401) session.clear();
     const problem = await response.json().catch(() => null);
@@ -149,22 +205,31 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 }
 
 export const api = {
-  config: () => call<{ demo: boolean }>('/api/config'),
+  config: () => call<{ demo: boolean; guests: boolean }>('/api/config'),
   lines: () => call<Line[]>('/api/lines'),
   departures: (line: string, station: string) => call<Departure[]>(`/api/stations/${station}/departures?line=${line}`),
+  lastTrains: (line: string, station: string) => call<Departure[]>(`/api/stations/${station}/last-trains?line=${line}`),
   delays: (line: string, station: string) => call<Forecasts>(`/api/stations/${station}/delays?line=${line}`),
   water: (line: string) => call<LineWater>(`/api/lines/${line}/water`),
   reports: (line: string, station: string) => call<Report[]>(`/api/reports?line=${line}&station=${station}`),
   lineReports: (line: string) => call<Report[]>(`/api/reports?line=${line}`),
   why: (id: string) => call<Explanation>(`/api/reports/${id}/why`),
+  draft: (text: string) => call<SpokenReport>('/api/reports/draft', { text }),
   submit: (body: object) => call<Report>('/api/reports', body),
   vote: (id: string, stance: Stance, position: Position | null) =>
     call<Report>(`/api/reports/${id}/votes`, { stance, position }),
   crowd: (train: string) => call<TrainCrowd>(`/api/trains/${train}/crowd`),
   suggest: (train: string, from: string, to: string, exit: string | null, kind: Coach['kind']) =>
     call<Suggestion>(`/api/trains/${train}/coach?${new URLSearchParams({ from, to, kind, ...(exit && { exit }) })}`),
+  reservedCoaches: (line: string, station: string) => call<PlatformGuide>(`/api/stations/${station}/reserved-coaches?line=${line}`),
+  queue: (station: string) => call<Queue>(`/api/stations/${station}/queue`),
+  addQueue: (station: string, level: number, position: Position) => call<Queue>(`/api/stations/${station}/queue`, { level, position }),
+  journeys: (line: string, from: string, to: string) => call<JourneyOption[]>(`/api/journeys?${new URLSearchParams({ line, from, to })}`),
+  acTrains: (line: string, station: string) => call<AcTrain[]>(`/api/stations/${station}/ac-trains?line=${line}`),
+  platformChanges: (line: string, station: string) => call<PlatformChange[]>(`/api/stations/${station}/platform-changes?line=${line}`),
   addCrowd: (body: object) => call<TrainCrowd>('/api/crowd', body),
   requestOtp: (phone: string) => call<{ sent: boolean; demoCode?: string }>('/api/auth/otp', { phone }),
+  guest: () => call<{ token: string }>('/api/auth/guest', {}),
   verifyOtp: (phone: string, code: string) => call<{ token: string }>('/api/auth/verify', { phone, code }),
   badges: () => call<BadgeProgress[]>('/api/me/badges'),
   leaderboard: () => call<Leaderboard>('/api/leaderboard'),

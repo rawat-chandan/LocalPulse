@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Report, Stance, Station } from '../shared/api';
 import { Icon, TYPE_ICON } from '../shared/icons';
+import { useSavedAt } from '../offline/status';
 import { STATUS, ago, title } from '../shared/text';
 import { Why } from './Why';
 
@@ -55,7 +56,8 @@ function Card({ report, place, onVote }: { report: Report; place: string; onVote
 }
 
 export function Feed({ reports, stations, stationName, onReport, onVote }: Props) {
-  if (reports === null) return <p className="empty">Loading reports</p>;
+  const offline = useSavedAt() !== null;
+  if (reports === null) return <p className="empty">{offline ? 'No saved updates for this station. They load when the network is back.' : 'Loading reports'}</p>;
   if (reports.length === 0) {
     return (
       <div className="empty">

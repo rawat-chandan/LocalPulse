@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ApiError, api, locate, session, type Departure, type Forecasts, type Line, type LineWater, type Me, type Position, type Report, type SosAlert, type Station } from './shared/api';
+import { API, ApiError, api, locate, session, type Departure, type Forecasts, type Line, type LineWater, type Me, type Position, type Report, type SosAlert, type Station } from './shared/api';
+import { ReservedCoaches } from './boarding/ReservedCoaches';
 import { Board } from './network/Board';
 import { Feed } from './reports/Feed';
 import { Icon } from './shared/icons';
@@ -11,11 +12,18 @@ import { SosBanner, SosDialog } from './sos/Sos';
 import { Trains } from './crowd/Trains';
 import { TrustPanel } from './trust/TrustPanel';
 import { WaterCard } from './water/WaterCard';
+import { OfflineBar } from './offline/OfflineBar';
+import { forgetSaved } from './offline/status';
+import { useOutbox } from './offline/outbox';
+import { PlatformAlert } from './platform/PlatformAlert';
+import { QueueCard } from './queue/QueueCard';
+import { LastTrainBanner, LastTrains } from './lasttrain/LastTrains';
+import { useLastTrain } from './lasttrain/reminder';
 import { NOT_COUNTED } from './shared/text';
 
-const TABS = [['reports', 'Updates', 'pulse'], ['trains', 'Crowd', 'train'], ['lost', 'Lost', 'bag'], ['trust', 'Trust', 'shield']] as const;
+const TABS = [['reports', 'Updates', 'pulse'], ['trains', 'Trains', 'train'], ['station', 'Station', 'sign'], ['lost', 'Lost', 'bag'], ['trust', 'Trust', 'shield']] as const;
 
-type Tab = 'reports' | 'trains' | 'lost' | 'trust';
+type Tab = 'reports' | 'trains' | 'station' | 'lost' | 'trust';
 
 const DRY: LineWater = { spots: [], mayStop: [] };
 
@@ -25,6 +33,7 @@ const notCounted = (report: Report) => NOT_COUNTED[report.mine?.locationCheck ??
 
 export function App() {
   const [demo, setDemo] = useState(false);
+  const [guests, setGuests] = useState(false);
   const [atStation, setAtStation] = useState(true);
   const [lines, setLines] = useState<Line[]>([]);
   const [lineId, setLineId] = useState(() => saved('line', 'western'));
@@ -42,6 +51,8 @@ export function App() {
   const [message, setMessage] = useState('');
   const [revision, setRevision] = useState(0);
 
+  const lastTrain = useLastTrain();
+
   const line = lines.find((item) => item.id === lineId);
   const station = line?.stations.find((item) => item.id === stationId);
 
@@ -53,15 +64,20 @@ export function App() {
     setMessage(error instanceof ApiError ? error.message : 'Cannot reach LocalPulse. Check your connection.');
   }, []);
 
+  /** For loading in the background. Without network the bar on top says so, once. */
+  const loadFailed = useCallback((error: unknown) => {
+    if (error instanceof ApiError) fail(error);
+  }, [fail]);
+
   const loadMe = useCallback(() => {
-    if (session.get()) api.me().then(setMe).catch(() => setMe(null));
+    if (session.get()) api.me().then(setMe).catch((error) => error instanceof ApiError && setMe(null));
   }, []);
 
   useEffect(() => {
-    api.config().then((config) => setDemo(config.demo)).catch(fail);
-    api.lines().then(setLines).catch(fail);
+    api.config().then((config) => { setDemo(config.demo); setGuests(config.guests); }).catch(loadFailed);
+    api.lines().then(setLines).catch(loadFailed);
     loadMe();
-  }, [fail, loadMe]);
+  }, [loadFailed, loadMe]);
 
   useEffect(() => {
     if (!line) return;
@@ -69,30 +85,39 @@ export function App() {
     localStorage.setItem('localpulse.line', lineId);
     localStorage.setItem('localpulse.station', stationId);
     let current = true;
-    api.reports(lineId, stationId).then((next) => current && setReports(next)).catch(fail);
-    api.lineReports(lineId).then((next) => current && setLineReports(next)).catch(fail);
-    api.water(lineId).then((next) => current && setWater(next)).catch(fail);
-    api.departures(lineId, stationId).then((next) => current && setDepartures(next)).catch(fail);
+    api.reports(lineId, stationId).then((next) => current && setReports(next)).catch(loadFailed);
+    api.lineReports(lineId).then((next) => current && setLineReports(next)).catch(loadFailed);
+    api.water(lineId).then((next) => current && setWater(next)).catch(loadFailed);
+    api.departures(lineId, stationId).then((next) => current && setDepartures(next)).catch(loadFailed);
     // An extra: without it the app simply shows no forecast.
     api.delays(lineId, stationId).then((next) => current && setForecasts(next)).catch(() => current && setForecasts(null));
     return () => {
       current = false;
     };
-  }, [line, station, lineId, stationId, revision, fail]);
+  }, [line, station, lineId, stationId, revision, loadFailed]);
 
   useEffect(() => {
-    const stream = new EventSource(`/api/stream?line=${lineId}`);
+    const stream = new EventSource(`${API}/api/stream?line=${lineId}`);
     const refresh = () => setRevision((value) => value + 1);
     stream.addEventListener('report', refresh);
     stream.addEventListener('crowd', refresh);
     stream.addEventListener('sos', refresh);
     stream.addEventListener('lost', refresh);
+    stream.addEventListener('queue', refresh);
+    window.addEventListener('online', refresh);
     const timer = setInterval(refresh, 60_000);
     return () => {
+      window.removeEventListener('online', refresh);
       stream.close();
       clearInterval(timer);
     };
   }, [lineId]);
+
+  const refreshAll = useCallback(() => {
+    setRevision((value) => value + 1);
+    loadMe();
+  }, [loadMe]);
+  const outbox = useOutbox(setMessage, refreshAll);
 
   // Only signed-in people see alerts, so a stranger cannot watch for who is in trouble.
   const signedIn = me !== null;
@@ -165,10 +190,15 @@ export function App() {
         <button className="sos-button" onClick={() => setDialog('sos')}>SOS</button>
         {me ? (
           <button className="chip" onClick={() => setTab('trust')}><Icon name="shield" /> Trust {me.trustScore}</button>
+        ) : session.get() ? (
+          // The trust score is not saved on the phone, so without network it is not known.
+          <span className="chip">Signed in</span>
         ) : (
           <button className="chip" onClick={() => setDialog('sign-in')}>Sign in</button>
         )}
       </header>
+
+      <OfflineBar waiting={outbox.waiting} />
 
       <SosBanner
         alerts={alerts}
@@ -183,6 +213,9 @@ export function App() {
         })}
         moderator={me?.moderator ?? false}
       />
+
+      {station && <PlatformAlert lineId={lineId} stationId={stationId} stationName={station.name} revision={revision} />}
+      {lastTrain.due && <LastTrainBanner reminder={lastTrain.due} onClose={lastTrain.dismiss} />}
 
       <div className="layout">
         <div className="place">
@@ -237,6 +270,7 @@ export function App() {
           )}
           {tab === 'trains' && station && (
             <Trains
+              lineId={lineId}
               stations={line?.stations ?? []}
               stationId={stationId}
               departures={departures}
@@ -252,6 +286,23 @@ export function App() {
               })}
             />
           )}
+          {tab === 'station' && line && station && (
+            <>
+              <QueueCard
+                stationId={stationId}
+                stationName={station.name}
+                revision={revision}
+                onReading={(level) => act(async () => {
+                  const where = await position();
+                  if (!where) return 'Turn on your location to report the queue.';
+                  await api.addQueue(stationId, level, where);
+                  return 'Thanks. Queue updated.';
+                })}
+              />
+              <LastTrains line={line} station={station} reminder={lastTrain.reminder} onRemind={lastTrain.set} />
+              <ReservedCoaches lineId={lineId} stationId={stationId} stationName={station.name} />
+            </>
+          )}
           {tab === 'lost' && line && station && (
             <Lost key={lineId} line={line} stationId={stationId} signedIn={signedIn} revision={revision} act={act}
               onSignIn={() => setDialog('sign-in')} />
@@ -264,6 +315,7 @@ export function App() {
               onSignIn={() => setDialog('sign-in')}
               onSignOut={() => {
                 session.clear();
+                forgetSaved();
                 setMe(null);
                 setRevision((value) => value + 1);
               }}
@@ -281,6 +333,7 @@ export function App() {
 
       {dialog === 'sign-in' && (
         <SignIn
+          guests={guests}
           onClose={() => setDialog(null)}
           onDone={() => {
             setDialog(null);
@@ -310,9 +363,22 @@ export function App() {
         <ReportForm
           station={station}
           departures={departures}
+          onStation={(id) => {
+            const onLine = line?.stations.some((item) => item.id === id) ?? false;
+            if (onLine) pickStation(id);
+            return onLine;
+          }}
           onClose={() => setDialog(null)}
           onSubmit={(body) => act(async () => {
-            const result = await api.submit({ ...body, lineId, stationId, position: await position() });
+            const report = { ...body, lineId, stationId, position: await position() };
+            let result: Report;
+            try {
+              result = await api.submit(report);
+            } catch (error) {
+              if (error instanceof ApiError || !outbox.save(report)) throw error;
+              setDialog(null);
+              return 'No network. Your report is saved and is sent when the network is back.';
+            }
             setDialog(null);
             return result.mine?.counted ? 'Report sent. Others can now confirm it.' : notCounted(result);
           })}
