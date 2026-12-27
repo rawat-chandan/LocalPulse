@@ -1,4 +1,6 @@
 import type { Me } from './api';
+import { Badges } from './community/Badges';
+import { Leaders } from './community/Leaders';
 import { Icon } from './icons';
 import { ago } from './text';
 
@@ -22,7 +24,15 @@ function Dial({ score }: { score: number }) {
   );
 }
 
-export function TrustPanel({ me, onSignIn, onSignOut }: { me: Me | null; onSignIn: () => void; onSignOut: () => void }) {
+type Props = {
+  me: Me | null;
+  revision: number;
+  act: (action: () => Promise<string>) => Promise<void>;
+  onSignIn: () => void;
+  onSignOut: () => void;
+};
+
+export function TrustPanel({ me, revision, act, onSignIn, onSignOut }: Props) {
   const [name, meaning] = me ? level(me) : [];
   return (
     <>
@@ -31,7 +41,7 @@ export function TrustPanel({ me, onSignIn, onSignOut }: { me: Me | null; onSignI
           <Dial score={me.trustScore} />
           <h2>{name}</h2>
           <p>{meaning}</p>
-          <p className="meta">Other commuters never see who you are. Your account is {me.handle}.</p>
+          <p className="meta">Your reports never show who you are. Your account is {me.handle}.</p>
           <button className="link" onClick={onSignOut}>Sign out</button>
         </section>
       ) : (
@@ -42,6 +52,8 @@ export function TrustPanel({ me, onSignIn, onSignOut }: { me: Me | null; onSignI
           <button className="primary" onClick={onSignIn}>Sign in or sign up</button>
         </section>
       )}
+      {me && <Badges revision={revision} />}
+      <Leaders signedIn={me !== null} revision={revision} act={act} />
       <h2>How trust works</h2>
       <ul className="rules">
         <li><b>Start near 0</b>New accounts together can never confirm a report.</li>

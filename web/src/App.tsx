@@ -246,6 +246,8 @@ export function App() {
           {tab === 'trust' && (
             <TrustPanel
               me={me}
+              revision={revision}
+              act={act}
               onSignIn={() => setDialog('sign-in')}
               onSignOut={() => {
                 session.clear();
