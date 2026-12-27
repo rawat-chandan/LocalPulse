@@ -16,4 +16,14 @@ class SmsConfig {
     OtpSender loggingOtpSender() {
         return (phone, code) -> LoggerFactory.getLogger(OtpSender.class).info("Demo OTP is {}", code);
     }
+
+    /** The showcase has guests instead of phone numbers. */
+    @Bean
+    @Profile("showcase & !demo")
+    @ConditionalOnMissingBean
+    OtpSender noOtpSender() {
+        return (phone, code) -> {
+            throw new IllegalStateException("The showcase sends no codes.");
+        };
+    }
 }

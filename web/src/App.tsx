@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ApiError, api, locate, session, type Departure, type Forecasts, type Line, type LineWater, type Me, type Position, type Report, type SosAlert, type Station } from './shared/api';
+import { API, ApiError, api, locate, session, type Departure, type Forecasts, type Line, type LineWater, type Me, type Position, type Report, type SosAlert, type Station } from './shared/api';
 import { ReservedCoaches } from './boarding/ReservedCoaches';
 import { Board } from './network/Board';
 import { Feed } from './reports/Feed';
@@ -33,6 +33,7 @@ const notCounted = (report: Report) => NOT_COUNTED[report.mine?.locationCheck ??
 
 export function App() {
   const [demo, setDemo] = useState(false);
+  const [guests, setGuests] = useState(false);
   const [atStation, setAtStation] = useState(true);
   const [lines, setLines] = useState<Line[]>([]);
   const [lineId, setLineId] = useState(() => saved('line', 'western'));
@@ -73,7 +74,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    api.config().then((config) => setDemo(config.demo)).catch(loadFailed);
+    api.config().then((config) => { setDemo(config.demo); setGuests(config.guests); }).catch(loadFailed);
     api.lines().then(setLines).catch(loadFailed);
     loadMe();
   }, [loadFailed, loadMe]);
@@ -96,7 +97,7 @@ export function App() {
   }, [line, station, lineId, stationId, revision, loadFailed]);
 
   useEffect(() => {
-    const stream = new EventSource(`/api/stream?line=${lineId}`);
+    const stream = new EventSource(`${API}/api/stream?line=${lineId}`);
     const refresh = () => setRevision((value) => value + 1);
     stream.addEventListener('report', refresh);
     stream.addEventListener('crowd', refresh);
@@ -332,6 +333,7 @@ export function App() {
 
       {dialog === 'sign-in' && (
         <SignIn
+          guests={guests}
           onClose={() => setDialog(null)}
           onDone={() => {
             setDialog(null);
