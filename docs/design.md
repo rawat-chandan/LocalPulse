@@ -110,6 +110,37 @@ cost = walk / 11 + (level - 1) / 3      plus 1 when the coach is nearly impossib
 - It is a formula, not a model: there are only two inputs, and every answer can be explained in one sentence.
 - Exits are **sample data**. Coaches are counted from the city end, because rakes shuttle without turning round.
 
+## Delay forecast
+
+`ml/` is a small Python service with one job: given the next trains at a station, how late will each be? The app calls
+it from `GET /api/stations/{id}/delays?line=` and keeps the answer in Redis for 2 minutes.
+
+**The numbers are not real yet.** The first model learns from made-up data with rules we wrote ourselves: rush hours,
+rain, quieter Sundays, incidents. On made-up days it had not seen, it is off by 2.0 minutes on average, and assuming the
+usual delay is off by 2.31. That shows the pipeline works. It says nothing about real trains, and the app says so.
+
+| Choice | Why |
+| --- | --- |
+| Separate Python service | The ML libraries are in Python, and a crash or slow start there cannot take the app down |
+| XGBoost | Small table of mixed inputs, missing values allowed, trains in seconds on a CPU |
+| Two estimates, middle and 80% | One number hides the risk. "Likely 3, 8 of 10 under 6" is something to plan with |
+| Baseline: median for the line, hour and kind of day | A model that cannot beat this is not worth running |
+| Split by date, not at random | Trains of one day share their rain and incidents, so a random split would leak answers |
+| SHAP values | They give the minutes each input adds, which fills the "Why?" panel |
+| Saved as JSON | Loading a pickle can run code |
+
+**Real data.** The view `delay_observation` collects what trains really did: the first trusted crowd reading on a train
+at a station shows when it was there, on time or not. Training on delay reports alone would teach the model that every
+train is late. Reports count only up to the moment the train was due, so no later answer leaks in.
+
+**Every night at 3** it retrains on the last 90 days, once there are 2,000 observations over 30 days. Real and made-up
+data are never mixed, and a new model is used only if it beats the baseline on the last fifth of the days.
+
+**When something is down.** Without the model, the app waits at most 0.8 seconds, shows no forecast, and tries again
+after 30 seconds. Without the weather service, rain counts as unknown, which the model has seen in training.
+
+Rain comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). It needs no key, and is free for non-commercial use only.
+
 ## Badges and leaderboard
 
 Both are worked out from `trust_event` when asked for, and never stored. They cannot drift from the real history, and
