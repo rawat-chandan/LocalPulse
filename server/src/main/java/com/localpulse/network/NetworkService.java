@@ -1,0 +1,103 @@
+package com.localpulse.network;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import com.localpulse.common.ApiException;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+
+/** Read-only view of lines, stations and the timetable. */
+@Service
+public class NetworkService {
+
+    public record Line(String id, String name, String color, List<Station> stations) {
+    }
+
+    public record Train(String id, String lineId, String direction, String destination, int cars) {
+    }
+
+    public record Departure(String serviceId, String direction, String destination, int cars, int minute) {
+    }
+
+    public record Coach(int position, String kind) {
+    }
+
+    private final JdbcClient jdbc;
+
+    public NetworkService(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public List<Line> lines() {
+        Map<String, List<Station>> stations = new LinkedHashMap<>();
+        jdbc.sql("""
+                select ls.line_id, s.id, s.name, s.lat, s.lon
+                from line_station ls join station s on s.id = ls.station_id order by ls.line_id, ls.seq
+                """)
+                .query(rs -> {
+                    stations.computeIfAbsent(rs.getString("line_id"), id -> new ArrayList<>())
+                            .add(new Station(rs.getString("id"), rs.getString("name"), rs.getDouble("lat"),
+                                    rs.getDouble("lon")));
+                });
+        return jdbc.sql("select id, name, color from line order by seq")
+                .query((rs, row) -> new Line(rs.getString("id"), rs.getString("name"), rs.getString("color"),
+                        stations.getOrDefault(rs.getString("id"), List.of())))
+                .list();
+    }
+
+    public Station station(String id) {
+        return jdbc.sql("select id, name, lat, lon from station where id = ?").param(id)
+                .query(Station.class).optional()
+                .orElseThrow(() -> ApiException.notFound("Unknown station: " + id));
+    }
+
+    public void requireOnLine(String lineId, String stationId) {
+        boolean found = jdbc.sql("select exists (select 1 from line_station where line_id = ? and station_id = ?)")
+                .params(lineId, stationId).query(Boolean.class).single();
+        if (!found) {
+            throw ApiException.badRequest("That station is not on this line.");
+        }
+    }
+
+    public Train train(String id) {
+        return jdbc.sql("""
+                select v.id, v.line_id, v.direction, s.name as destination, v.cars
+                from service v join station s on s.id = v.destination where v.id = ?
+                """).param(id).query(Train.class).optional()
+                .orElseThrow(() -> ApiException.notFound("Unknown train: " + id));
+    }
+
+    /** Minute of the day the train is due at the station, or empty if it does not stop there. */
+    public Optional<Integer> dueMinute(String serviceId, String stationId) {
+        return jdbc.sql("select minute from service_stop where service_id = ? and station_id = ?")
+                .params(serviceId, stationId).query(Integer.class).optional();
+    }
+
+    public boolean anyTrainBetween(String lineId, String stationId, int from, int to) {
+        return jdbc.sql("""
+                select exists (select 1 from service_stop t join service v on v.id = t.service_id
+                               where v.line_id = ? and t.station_id = ? and t.minute between ? and ?)
+                """).params(lineId, stationId, from, to).query(Boolean.class).single();
+    }
+
+    public List<Departure> departures(String lineId, String stationId, int fromMinute, int limit) {
+        return jdbc.sql("""
+                select v.id as service_id, v.direction, d.name as destination, v.cars, t.minute
+                from service_stop t
+                         join service v on v.id = t.service_id
+                         join station d on d.id = v.destination
+                where t.station_id = ? and v.line_id = ? and t.minute >= ? and v.destination <> t.station_id
+                order by t.minute, v.id limit ?
+                """).params(stationId, lineId, fromMinute, limit).query(Departure.class).list();
+    }
+
+    public List<Coach> coaches(int cars) {
+        return jdbc.sql("select position, kind from coach_layout where cars = ? order by position")
+                .param(cars).query(Coach.class).list();
+    }
+}
