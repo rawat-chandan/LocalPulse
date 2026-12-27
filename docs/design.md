@@ -38,6 +38,9 @@ Each side adds up the weights of the users who count. Accounts under 0.1 are "ne
 
 Order in the feed is `credibility * severity * freshness`, times 0.2 when the report is flagged as a burst.
 
+`GET /api/reports/{id}/why` returns this sum for one report: trusted and new accounts on each side, their weight,
+the answers that failed the location check, and what is missing. It gives counts only, never who said what.
+
 ## Attacks and answers
 
 | Attack | Answer |
@@ -66,6 +69,11 @@ cannot deadlock. The cost is that votes on one topic wait in line, which is fine
 The level of a coach is the average of recent readings, weighted by trust and by age (`exp(-minutes / 15)`).
 Only the latest reading per user counts. New accounts share a cap of 0.1 per coach, and a coach is only recommended
 once a trusted user has reported it.
+
+## Why no PostGIS
+
+The location check compares one phone with one known station, so a distance formula in Java is enough. PostGIS would
+pay off for searching many points at once, for example "all reports within 2 km".
 
 ## Privacy
 

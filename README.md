@@ -6,15 +6,18 @@ Commuters report delays, mega blocks and platform problems. Others at the same s
 A trust score decides how much each voice counts, so a group of fake accounts cannot push a false report.
 
 <p>
-  <img src="docs/reports.png" width="300" alt="Reports at Andheri. A burst of fake reports is flagged and shows 0% credible.">
-  <img src="docs/crowd.png" width="300" alt="Crowd meter for a 12-coach train, with the emptiest coach named.">
+  <img src="docs/reports.png" width="270" alt="Updates at Dadar, with the station sign, next trains and the line map.">
+  <img src="docs/why.png" width="270" alt="A rush of 12 new accounts at Andheri is flagged, and the Why panel shows they add nothing.">
+  <img src="docs/crowd.png" width="270" alt="Crowd meter for a 12-coach train, with the emptiest coach named.">
 </p>
 
 ## Features
 
 - **Trust score.** Built only from past accuracy. New accounts carry almost no weight.
+- **"Why?" on every report.** Shows who counted, who did not, and what is still missing to settle it.
 - **Protection against coordinated fakes.** Phone sign-up, a location check, a timetable check and burst detection.
 - **Coach-wise crowd meter.** Shows how full each coach is and which one is emptiest.
+- **Line map.** Every station on the line, with confirmed and unconfirmed problems marked.
 - **Live updates.** Changes reach open pages through server-sent events.
 
 ## Run it
@@ -68,7 +71,9 @@ Outside demo mode, set `JWT_SECRET`, `PHONE_PEPPER`, `DATABASE_URL`, `DATABASE_U
 
 ## Sample data
 
-The timetable is **generated**, not the official one, and coach positions and station coordinates are approximate.
+The timetable is **generated**, not the official one, and coach positions are approximate.
+Station coordinates were checked against [DataMeet](https://github.com/datameet/railways) and Wikipedia: all are within
+300 m, except Seawoods-Darave, which has no second source yet.
 LocalPulse is not connected to Indian Railways.
 
 ## License

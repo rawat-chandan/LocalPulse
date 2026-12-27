@@ -38,6 +38,11 @@ class ReportController {
         return reports.feed(line, station, jwt == null ? null : userId(jwt));
     }
 
+    @GetMapping("/{id}/why")
+    Explanation why(@PathVariable UUID id) {
+        return reports.explain(id);
+    }
+
     @PostMapping
     ReportView submit(@Valid @RequestBody NewReport body, @AuthenticationPrincipal Jwt jwt) {
         return reports.submit(userId(jwt), body);

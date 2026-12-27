@@ -59,14 +59,20 @@ class DemoData {
         List<UUID> dadarRegulars = regulars(4);
         List<UUID> andheriRegulars = regulars(3);
 
-        ReportView water = report(dadarRegulars.get(0), ReportType.PLATFORM_ISSUE, dadar, 6,
+        ReportView water = report(dadarRegulars.get(0), ReportType.PLATFORM_ISSUE, "western", dadar, 6,
                 "Water on the platform near the middle stairs");
         dadarRegulars.subList(1, 3).forEach(user -> reports.vote(user, water.id(), Stance.CONFIRM, at(dadar)));
-        report(andheriRegulars.get(0), ReportType.PLATFORM_CHANGE, andheri, 4, "Slow train moved to platform 4");
+        report(andheriRegulars.get(0), ReportType.PLATFORM_CHANGE, "western", andheri, 4, "Slow train moved to platform 4");
 
         for (int i = 0; i < 12; i++) {
-            report(newcomer(), ReportType.PLATFORM_ISSUE, andheri, 1, "Platform closed, do not come");
+            report(newcomer(), ReportType.PLATFORM_ISSUE, "western", andheri, 1, "Platform closed, do not come");
         }
+
+        confirmed(ReportType.OTHER, "western", "borivali", "Ticket counters on the east side are shut");
+        confirmed(ReportType.MEGA_BLOCK, "harbour", "kurla", "Demo block: no trains between Kurla and Vashi");
+        confirmed(ReportType.OTHER, "central", "thane", "Footbridge at the Kalyan end is closed");
+        report(regulars(1).getFirst(), ReportType.PLATFORM_ISSUE, "central", network.station("ghatkopar"), 1,
+                "Very crowded near the metro stairs");
 
         int minute = LocalTime.now(clock).toSecondOfDay() / 60;
         network.departures("western", "dadar", minute - 5, 2).stream()
@@ -80,9 +86,16 @@ class DemoData {
                 });
     }
 
-    private ReportView report(UUID user, ReportType type, Station station, int platform, String note) {
+    private void confirmed(ReportType type, String line, String stationId, String note) {
+        Station station = network.station(stationId);
+        List<UUID> locals = regulars(3);
+        ReportView report = report(locals.getFirst(), type, line, station, null, note);
+        locals.subList(1, 3).forEach(user -> reports.vote(user, report.id(), Stance.CONFIRM, at(station)));
+    }
+
+    private ReportView report(UUID user, ReportType type, String line, Station station, Integer platform, String note) {
         return reports.submit(user,
-                new NewReport(type, "western", station.id(), null, platform, null, note, at(station)));
+                new NewReport(type, line, station.id(), null, platform, null, note, at(station)));
     }
 
     private List<UUID> regulars(int count) {

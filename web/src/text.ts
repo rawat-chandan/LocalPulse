@@ -11,7 +11,7 @@ export const REPORT_TYPES: Record<ReportType, string> = {
 };
 
 export const STATUS: Record<Report['status'], string> = {
-  UNVERIFIED: 'Not confirmed yet',
+  UNVERIFIED: 'Unconfirmed',
   DISPUTED: 'Commuters disagree',
   VERIFIED: 'Confirmed',
   REJECTED: 'Rejected as false',
@@ -31,6 +31,14 @@ export const NOT_COUNTED: Record<LocationResult, string> = {
 export function clock(minute: number) {
   const hour = Math.floor(minute / 60) % 24;
   return `${hour % 12 || 12}:${String(minute % 60).padStart(2, '0')} ${hour < 12 ? 'am' : 'pm'}`;
+}
+
+/** Minutes since midnight in Mumbai, whatever time zone the phone is in. */
+export function mumbaiMinute() {
+  const [hour, minute] = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(new Date()).split(':').map(Number);
+  return hour * 60 + minute;
 }
 
 export function ago(iso: string) {

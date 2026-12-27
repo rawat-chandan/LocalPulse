@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { Departure, ReportType, Station } from './api';
 import { Dialog } from './Dialog';
+import { Icon, TYPE_ICON } from './icons';
 import { REPORT_TYPES, clock } from './text';
 
 type Props = {
@@ -10,15 +11,32 @@ type Props = {
   onSubmit: (body: object) => Promise<void>;
 };
 
+const TYPES = Object.keys(REPORT_TYPES) as ReportType[];
 const NEEDS_TRAIN: ReportType[] = ['TRAIN_NOT_ARRIVED', 'CANCELLED'];
+const DELAYS = [5, 10, 15, 20, 30, 45];
 
 export function ReportForm({ station, departures, onClose, onSubmit }: Props) {
-  const [type, setType] = useState<ReportType>('DELAY');
+  const [type, setType] = useState<ReportType | null>(null);
   const [serviceId, setServiceId] = useState('');
   const [platform, setPlatform] = useState('');
-  const [delay, setDelay] = useState('');
+  const [delay, setDelay] = useState<number | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+
+  if (!type) {
+    return (
+      <Dialog title={`What is happening at ${station.name}?`} onClose={onClose}>
+        <div className="types">
+          {TYPES.map((id) => (
+            <button key={id} type="button" onClick={() => setType(id)}>
+              <Icon name={TYPE_ICON[id]} />
+              {REPORT_TYPES[id]}
+            </button>
+          ))}
+        </div>
+      </Dialog>
+    );
+  }
 
   const aboutTrain = type === 'DELAY' || NEEDS_TRAIN.includes(type);
   const aboutPlatform = type === 'PLATFORM_ISSUE' || type === 'PLATFORM_CHANGE';
@@ -30,21 +48,16 @@ export function ReportForm({ station, departures, onClose, onSubmit }: Props) {
       type,
       serviceId: aboutTrain && serviceId ? serviceId : null,
       platform: aboutPlatform && platform ? Number(platform) : null,
-      delayMinutes: type === 'DELAY' && delay ? Number(delay) : null,
+      delayMinutes: type === 'DELAY' ? delay : null,
       note: note || null,
     });
     setBusy(false);
   };
 
   return (
-    <Dialog title={`Report at ${station.name}`} onClose={onClose}>
+    <Dialog title={REPORT_TYPES[type]} onClose={onClose}>
       <form onSubmit={submit}>
-        <label>
-          What is happening?
-          <select value={type} onChange={(event) => setType(event.target.value as ReportType)}>
-            {Object.entries(REPORT_TYPES).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </select>
-        </label>
+        <p className="meta">At {station.name}. <button type="button" className="link" onClick={() => setType(null)}>Change what happened</button></p>
         {aboutTrain && (
           <label>
             Train
@@ -57,15 +70,20 @@ export function ReportForm({ station, departures, onClose, onSubmit }: Props) {
           </label>
         )}
         {type === 'DELAY' && (
-          <label>
-            Minutes late
-            <input type="number" min="1" max="240" value={delay} onChange={(event) => setDelay(event.target.value)} />
-          </label>
+          <fieldset>
+            <legend>How late, in minutes?</legend>
+            <div className="chips">
+              {DELAYS.map((minutes) => (
+                <button key={minutes} type="button" aria-pressed={delay === minutes}
+                  onClick={() => setDelay(delay === minutes ? null : minutes)}>{minutes}</button>
+              ))}
+            </div>
+          </fieldset>
         )}
         {aboutPlatform && (
           <label>
-            Platform
-            <input type="number" min="1" max="20" required value={platform} onChange={(event) => setPlatform(event.target.value)} />
+            {type === 'PLATFORM_CHANGE' ? 'New platform' : 'Platform'}
+            <input type="number" inputMode="numeric" min="1" max="20" required value={platform} onChange={(event) => setPlatform(event.target.value)} />
           </label>
         )}
         <label>

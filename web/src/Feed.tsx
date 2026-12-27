@@ -1,54 +1,75 @@
+import { useState } from 'react';
 import type { Report, Stance, Station } from './api';
+import { Icon, TYPE_ICON } from './icons';
 import { STATUS, ago, title } from './text';
+import { Why } from './Why';
 
 type Props = {
   reports: Report[] | null;
   stations: Station[];
+  stationName: string;
   onReport: () => void;
-  onVote: (id: string, stance: Stance) => void;
+  onVote: (id: string, stance: Stance) => Promise<void>;
 };
 
-export function Feed({ reports, stations, onReport, onVote }: Props) {
+function Card({ report, place, onVote }: { report: Report; place: string; onVote: Props['onVote'] }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const vote = async (stance: Stance) => {
+    setBusy(true);
+    await onVote(report.id, stance);
+    setBusy(false);
+  };
+  return (
+    <li className={`report ${report.suspicious && report.status !== 'VERIFIED' ? 'flagged' : report.status.toLowerCase()}`}>
+      <div className="report-head">
+        <span className="badge"><Icon name={TYPE_ICON[report.type]} /></span>
+        <div>
+          <h3>{title(report)}</h3>
+          <p className="meta">{place}, {ago(report.createdAt)}</p>
+        </div>
+        <span className="status">{STATUS[report.status]}</span>
+      </div>
+      {report.note && <p>{report.note}</p>}
+      {report.suspicious && (
+        <p className="warning">Many new accounts said this at the same moment. Treat it with care.</p>
+      )}
+      {report.scheduleCheck === 'CONTRADICTED' && <p className="warning">This does not match the timetable.</p>}
+      <button className="trust-row" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="percent">{report.credibility}% <small>credible</small></span>
+        <span className="track" aria-hidden="true"><i style={{ width: `${report.credibility}%` }} /></span>
+        <span className="why-link">{open ? 'Hide' : 'Why?'}</span>
+      </button>
+      {open && <Why report={report} />}
+      <div className="votes">
+        <button disabled={busy} className="yes" aria-pressed={report.mine?.stance === 'CONFIRM'} onClick={() => vote('CONFIRM')}>
+          <Icon name="yes" /> I see it too <span>{report.confirmations}</span>
+        </button>
+        <button disabled={busy} className="no" aria-pressed={report.mine?.stance === 'DENY'} onClick={() => vote('DENY')}>
+          <Icon name="no" /> {report.status === 'VERIFIED' ? 'It is over' : 'Not true'} <span>{report.denials}</span>
+        </button>
+      </div>
+      {report.mine && !report.mine.counted && <p className="meta">Your answer is saved but does not count.</p>}
+    </li>
+  );
+}
+
+export function Feed({ reports, stations, stationName, onReport, onVote }: Props) {
+  if (reports === null) return <p className="empty">Loading reports</p>;
+  if (reports.length === 0) {
+    return (
+      <div className="empty">
+        <Icon name="train" />
+        <p><b>All quiet at {stationName}</b></p>
+        <p>Nobody has reported a problem here. See one?</p>
+        <button className="primary" onClick={onReport}>Report it</button>
+      </div>
+    );
+  }
   const nameOf = (id: string) => stations.find((station) => station.id === id)?.name ?? id;
   return (
-    <>
-      <button className="primary wide" onClick={onReport}>Report something here</button>
-      {reports === null && <p className="empty">Loading reports</p>}
-      {reports?.length === 0 && <p className="empty">No live reports for this station.</p>}
-      <ul className="feed">
-        {reports?.map((report) => (
-          <li key={report.id} className={`report ${report.status.toLowerCase()}`}>
-            <div className="report-head">
-              <h3>{title(report)}</h3>
-              <span className="status">{STATUS[report.status]}</span>
-            </div>
-            {report.note && <p>{report.note}</p>}
-            <p className="meta">
-              {nameOf(report.stationId)}, {ago(report.createdAt)}.{' '}
-              {report.confirmations} confirmed, {report.denials} denied.
-            </p>
-            <div className="credibility">
-              <meter min={0} max={100} value={report.credibility} aria-label="Credibility" />
-              <span>{report.credibility}% credible</span>
-            </div>
-            {report.suspicious && (
-              <p className="warning">Many new accounts said this at the same moment. Treat it with care.</p>
-            )}
-            {report.scheduleCheck === 'CONTRADICTED' && (
-              <p className="warning">This does not match the timetable.</p>
-            )}
-            <div className="votes">
-              <button aria-pressed={report.mine?.stance === 'CONFIRM'} onClick={() => onVote(report.id, 'CONFIRM')}>
-                I see it too
-              </button>
-              <button aria-pressed={report.mine?.stance === 'DENY'} onClick={() => onVote(report.id, 'DENY')}>
-                {report.status === 'VERIFIED' ? 'It is over' : 'Not true'}
-              </button>
-            </div>
-            {report.mine && !report.mine.counted && <p className="meta">Your answer is saved but does not count.</p>}
-          </li>
-        ))}
-      </ul>
-    </>
+    <ul className="feed">
+      {reports.map((report) => <Card key={report.id} report={report} place={nameOf(report.stationId)} onVote={onVote} />)}
+    </ul>
   );
 }
