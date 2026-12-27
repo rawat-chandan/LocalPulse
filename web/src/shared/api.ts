@@ -68,6 +68,15 @@ export type Suggestion = {
   crowdKnown: boolean;
   exits: { id: string; name: string; coach: number }[];
 };
+export type Reason = 'PLACE' | 'TIME' | 'REPORTS' | 'RAIN';
+export type Forecast = { serviceId: string; minutes: number; upper: number; reasons: Record<Reason, number> };
+export type Forecasts = {
+  available: boolean;
+  madeUp: boolean;
+  modelError: number;
+  baselineError: number;
+  trains: Forecast[];
+};
 export type BadgeId = 'FIRST_RIGHT' | 'FIVE_IN_A_ROW' | 'FAKE_SPOTTER' | 'LINE_REGULAR' | 'TEN_RIGHT' | 'FIFTY_RIGHT';
 export type BadgeProgress = { badge: BadgeId; have: number; needed: number; earned: boolean };
 export type Leaderboard = {
@@ -137,6 +146,7 @@ export const api = {
   config: () => call<{ demo: boolean }>('/api/config'),
   lines: () => call<Line[]>('/api/lines'),
   departures: (line: string, station: string) => call<Departure[]>(`/api/stations/${station}/departures?line=${line}`),
+  delays: (line: string, station: string) => call<Forecasts>(`/api/stations/${station}/delays?line=${line}`),
   reports: (line: string, station: string) => call<Report[]>(`/api/reports?line=${line}&station=${station}`),
   lineReports: (line: string) => call<Report[]>(`/api/reports?line=${line}`),
   why: (id: string) => call<Explanation>(`/api/reports/${id}/why`),

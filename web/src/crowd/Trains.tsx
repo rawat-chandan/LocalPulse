@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { api, type Coach, type Departure, type Station, type Suggestion, type TrainCrowd } from '../shared/api';
+import { api, type Coach, type Departure, type Forecasts, type Station, type Suggestion, type TrainCrowd } from '../shared/api';
 import { Icon } from '../shared/icons';
+import { DelayCard } from '../delay/DelayCard';
 import { CoachFinder } from './CoachFinder';
 import { LEVELS, clock, mumbaiMinute } from '../shared/text';
 
@@ -8,6 +9,7 @@ type Props = {
   stations: Station[];
   stationId: string;
   departures: Departure[];
+  forecasts: Forecasts | null;
   revision: number;
   picked: string | undefined;
   onPick: (serviceId: string) => void;
@@ -19,7 +21,7 @@ const KIND = { GENERAL: '', LADIES: 'Ladies', FIRST: 'First' };
 const describe = (coach: Coach) =>
   coach.level === null ? 'No reports yet' : LEVELS[Math.round(coach.level) - 1] + (coach.reliable ? '' : ', unsure');
 
-export function Trains({ stations, stationId, departures, revision, picked, onPick, onReading }: Props) {
+export function Trains({ stations, stationId, departures, forecasts, revision, picked, onPick, onReading }: Props) {
   const [crowd, setCrowd] = useState<TrainCrowd | null>(null);
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [coach, setCoach] = useState<number | null>(null);
@@ -49,6 +51,8 @@ export function Trains({ stations, stationId, departures, revision, picked, onPi
           ))}
         </select>
       </label>
+
+      {forecasts && <DelayCard forecasts={forecasts} serviceId={serviceId} />}
 
       {crowd && crowd.serviceId === serviceId && (
         <section aria-label="Crowd by coach">

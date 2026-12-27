@@ -7,3 +7,6 @@ server/src/main/resources/static/
 .vscode/
 *.iml
 .DS_Store
+__pycache__/
+.pytest_cache/
+ml/model/

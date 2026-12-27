@@ -53,6 +53,11 @@ localpulse:
     burst-new-share: 0.7
     new-account-cap: 0.3
     settle-threshold: 1.0
+  delay:
+    url: ${DELAY_MODEL_URL:}
+    timeout: 800ms
+    cache: 2m
+    retry: 30s
 
 ---
 # Demo mode: returns the OTP in the API response and loads sample activity. Never use it in production.

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ApiError, api, locate, session, type Departure, type Line, type Me, type Position, type Report, type SosAlert, type Station } from './shared/api';
+import { ApiError, api, locate, session, type Departure, type Forecasts, type Line, type Me, type Position, type Report, type SosAlert, type Station } from './shared/api';
 import { Board } from './network/Board';
 import { Feed } from './reports/Feed';
 import { Icon } from './shared/icons';
@@ -31,6 +31,7 @@ export function App() {
   const [lineReports, setLineReports] = useState<Report[]>([]);
   const [train, setTrain] = useState<string>();
   const [departures, setDepartures] = useState<Departure[]>([]);
+  const [forecasts, setForecasts] = useState<Forecasts | null>(null);
   const [me, setMe] = useState<Me | null>(null);
   const [dialog, setDialog] = useState<'sign-in' | 'report' | 'sos' | null>(null);
   const [alerts, setAlerts] = useState<SosAlert[]>([]);
@@ -67,6 +68,8 @@ export function App() {
     api.reports(lineId, stationId).then((next) => current && setReports(next)).catch(fail);
     api.lineReports(lineId).then((next) => current && setLineReports(next)).catch(fail);
     api.departures(lineId, stationId).then((next) => current && setDepartures(next)).catch(fail);
+    // An extra: without it the app simply shows no forecast.
+    api.delays(lineId, stationId).then((next) => current && setForecasts(next)).catch(() => current && setForecasts(null));
     return () => {
       current = false;
     };
@@ -201,7 +204,7 @@ export function App() {
             <button onClick={findNearest}><Icon name="near" /> Near me</button>
           </div>
 
-          <Board departures={departures} onPick={(id) => { setTrain(id); setTab('trains'); }} />
+          <Board departures={departures} forecasts={forecasts} onPick={(id) => { setTrain(id); setTab('trains'); }} />
           {line && <LineMap line={line} stationId={stationId} reports={lineReports} onPick={pickStation} />}
 
           {demo && (
@@ -230,6 +233,7 @@ export function App() {
               stations={line?.stations ?? []}
               stationId={stationId}
               departures={departures}
+              forecasts={forecasts}
               revision={revision}
               picked={train}
               onPick={setTrain}

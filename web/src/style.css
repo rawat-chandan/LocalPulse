@@ -264,3 +264,14 @@ legend { padding: 0; margin-bottom: 4px; }
 .finder .tip { margin: 8px 0 12px; }
 .exits { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; margin-top: 4px; }
 .exits span { display: grid; place-items: center; border-radius: 4px; background: var(--sign); color: var(--ink); }
+
+.board em { margin-left: 0.7em; font-style: normal; color: #ff7a59; }
+.delay { display: grid; gap: 8px; margin: 14px 0; padding: 14px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+.delay h2 { margin: 0; font-size: 1.35rem; font-weight: 800; line-height: 1.2; }
+.delay summary { min-height: 32px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.reasons { display: grid; gap: 6px; margin: 4px 0 10px; }
+.reasons li { display: grid; grid-template-columns: 9.5em 1fr 5em; align-items: center; gap: 8px; line-height: 1.2; }
+.reasons i { height: 12px; border-radius: 3px; }
+.reasons b { text-align: right; font-variant-numeric: tabular-nums; }
+.reasons .more { background: #d6452b; }
+.reasons .less { background: var(--good); }
