@@ -161,6 +161,25 @@ away it is. The live forecast and the training view call the same function, so t
 could not have known at that moment. In the made-up training data, water adds more delay the closer it is. That is an
 assumption, and real reports replace it.
 
+## Voice report
+
+Typing on a crowded platform is slow, so a report can be spoken in Hindi, Marathi or English.
+
+1. The browser turns speech into text. It is free and needs no account. Some browsers send
+   the sound to a web service to do it, and the app says so. The sound never reaches LocalPulse. A browser without speech
+   recognition shows a text box instead.
+2. `POST /api/reports/draft` reads the sentence and returns a draft: what happened, minutes, platform, water level,
+   station. It stores nothing.
+3. The person sees the filled form and presses Send. Only then is it a report, with the same checks as any other.
+
+The sentence is read with word lists, not a language model. There are only a few things to report, the rules cost nothing
+to run, and each one has a test sentence. Three cases need care:
+
+- "The train is **not** late" is not a report of a delay.
+- "The **Kalyan** train is late" does not mean that the person is at Kalyan. A station counts only with a word such as
+  "at", में or the Marathi ending ला.
+- What is not understood stays empty for the person to fill in. The app never guesses a number.
+
 ## Badges and leaderboard
 
 Both are worked out from `trust_event` when asked for, and never stored. They cannot drift from the real history, and
