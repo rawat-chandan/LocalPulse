@@ -1,4 +1,4 @@
-export type Station = { id: string; name: string; lat: number; lon: number };
+export type Station = { id: string; name: string; nameMr: string; lat: number; lon: number };
 export type Line = { id: string; name: string; color: string; stations: Station[] };
 export type Departure = { serviceId: string; direction: 'UP' | 'DOWN'; destination: string; cars: number; minute: number };
 export type Position = { lat: number; lon: number; accuracyM: number };
@@ -22,6 +22,26 @@ export type Report = {
   scheduleCheck: 'CONSISTENT' | 'CONTRADICTED' | 'NOT_APPLICABLE';
   createdAt: string;
   mine: { stance: Stance; counted: boolean; locationCheck: LocationResult } | null;
+};
+export type Side = {
+  trusted: number;
+  trustedWeight: number;
+  fresh: number;
+  freshWeight: number;
+  ignored: number;
+  burst: boolean;
+  moderator: boolean;
+};
+export type Explanation = {
+  status: Report['status'];
+  confirm: Side;
+  deny: Side;
+  onBoard: number;
+  scheduleHalved: boolean;
+  support: number;
+  oppose: number;
+  leadNeeded: number;
+  trustedNeeded: number;
 };
 export type Coach = { position: number; kind: 'GENERAL' | 'LADIES' | 'FIRST'; level: number | null; readings: number; reliable: boolean };
 export type TrainCrowd = { serviceId: string; destination: string; coaches: Coach[]; emptiest: number | null };
@@ -73,6 +93,8 @@ export const api = {
   lines: () => call<Line[]>('/api/lines'),
   departures: (line: string, station: string) => call<Departure[]>(`/api/stations/${station}/departures?line=${line}`),
   reports: (line: string, station: string) => call<Report[]>(`/api/reports?line=${line}&station=${station}`),
+  lineReports: (line: string) => call<Report[]>(`/api/reports?line=${line}`),
+  why: (id: string) => call<Explanation>(`/api/reports/${id}/why`),
   submit: (body: object) => call<Report>('/api/reports', body),
   vote: (id: string, stance: Stance, position: Position | null) =>
     call<Report>(`/api/reports/${id}/votes`, { stance, position }),

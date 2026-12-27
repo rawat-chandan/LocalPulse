@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { api, type Coach, type Departure, type TrainCrowd } from './api';
-import { LEVELS, clock } from './text';
+import { LEVELS, clock, mumbaiMinute } from './text';
 
 type Props = {
   departures: Departure[];
   revision: number;
+  picked: string | undefined;
+  onPick: (serviceId: string) => void;
   onReading: (serviceId: string, coach: number, level: number) => void;
 };
 
@@ -13,11 +15,11 @@ const KIND = { GENERAL: '', LADIES: 'Ladies', FIRST: 'First' };
 const describe = (coach: Coach) =>
   coach.level === null ? 'No reports yet' : LEVELS[Math.round(coach.level) - 1] + (coach.reliable ? '' : ', unsure');
 
-export function Trains({ departures, revision, onReading }: Props) {
-  const [picked, setPicked] = useState<string>();
+export function Trains({ departures, revision, picked, onPick, onReading }: Props) {
   const [crowd, setCrowd] = useState<TrainCrowd | null>(null);
   const [coach, setCoach] = useState<number | null>(null);
-  const serviceId = departures.some((train) => train.serviceId === picked) ? picked : departures[0]?.serviceId;
+  const next = departures.find((train) => train.minute >= mumbaiMinute()) ?? departures.at(-1);
+  const serviceId = departures.some((train) => train.serviceId === picked) ? picked : next?.serviceId;
 
   useEffect(() => {
     if (!serviceId) return setCrowd(null);
@@ -35,7 +37,7 @@ export function Trains({ departures, revision, onReading }: Props) {
     <>
       <label className="field">
         Train
-        <select value={serviceId} onChange={(event) => { setPicked(event.target.value); setCoach(null); }}>
+        <select value={serviceId} onChange={(event) => { onPick(event.target.value); setCoach(null); }}>
           {departures.map((train) => (
             <option key={train.serviceId} value={train.serviceId}>{clock(train.minute)} to {train.destination}</option>
           ))}
@@ -44,12 +46,15 @@ export function Trains({ departures, revision, onReading }: Props) {
 
       {crowd && crowd.serviceId === serviceId && (
         <section aria-label="Crowd by coach">
-          <h2>{crowd.emptiest ? `Coach ${crowd.emptiest} is the emptiest` : 'Not enough crowd reports yet'}</h2>
+          <div className={crowd.emptiest ? 'tip' : 'tip none'}>
+            <h2>{crowd.emptiest ? `Stand at coach ${crowd.emptiest}` : 'Be the first to report the crowd'}</h2>
+            <p>{crowd.emptiest ? 'It is the emptiest general coach right now.' : 'Tap a coach below and say how full it is.'}</p>
+          </div>
           <div className="rake">
             {crowd.coaches.map((item) => (
               <button
                 key={item.position}
-                className={`coach level-${item.level === null ? 0 : Math.round(item.level)} ${item.reliable ? '' : 'unsure'}`}
+                className={`coach ${item.position === crowd.emptiest ? 'best' : ''} level-${item.level === null ? 0 : Math.round(item.level)} ${item.reliable ? '' : 'unsure'}`}
                 aria-pressed={item.position === coach}
                 aria-label={`Coach ${item.position} ${KIND[item.kind]}: ${describe(item)}`}
                 onClick={() => setCoach(item.position)}

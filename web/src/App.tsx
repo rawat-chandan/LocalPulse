@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ApiError, api, locate, session, type Departure, type Line, type Me, type Position, type Report } from './api';
+import { ApiError, api, locate, session, type Departure, type Line, type Me, type Position, type Report, type Station } from './api';
+import { Board } from './Board';
 import { Feed } from './Feed';
+import { Icon } from './icons';
+import { LineMap } from './LineMap';
 import { ReportForm } from './ReportForm';
 import { SignIn } from './SignIn';
 import { Trains } from './Trains';
 import { TrustPanel } from './TrustPanel';
 import { NOT_COUNTED } from './text';
+
+const TABS = [['reports', 'Updates', 'pulse'], ['trains', 'Crowd', 'train'], ['trust', 'My trust', 'shield']] as const;
 
 type Tab = 'reports' | 'trains' | 'trust';
 
@@ -21,6 +26,8 @@ export function App() {
   const [stationId, setStationId] = useState(() => saved('station', 'dadar'));
   const [tab, setTab] = useState<Tab>('reports');
   const [reports, setReports] = useState<Report[] | null>(null);
+  const [lineReports, setLineReports] = useState<Report[]>([]);
+  const [train, setTrain] = useState<string>();
   const [departures, setDepartures] = useState<Departure[]>([]);
   const [me, setMe] = useState<Me | null>(null);
   const [dialog, setDialog] = useState<'sign-in' | 'report' | null>(null);
@@ -55,6 +62,7 @@ export function App() {
     localStorage.setItem('localpulse.station', stationId);
     let current = true;
     api.reports(lineId, stationId).then((next) => current && setReports(next)).catch(fail);
+    api.lineReports(lineId).then((next) => current && setLineReports(next)).catch(fail);
     api.departures(lineId, stationId).then((next) => current && setDepartures(next)).catch(fail);
     return () => {
       current = false;
@@ -82,6 +90,37 @@ export function App() {
   const position = async (): Promise<Position | null> =>
     demo && atStation && station ? { lat: station.lat, lon: station.lon, accuracyM: 20 } : locate();
 
+  const pickLine = (id: string) => {
+    if (id === lineId) return;
+    setLineId(id);
+    setReports(null);
+    setLineReports([]);
+  };
+
+  const pickStation = (id: string) => {
+    if (id === stationId) return;
+    setStationId(id);
+    setReports(null);
+  };
+
+  const findNearest = async () => {
+    const here = await locate();
+    if (!here) return setMessage('Turn on your location to find the nearest station.');
+    // One degree of longitude is shorter than one of latitude, by cos(19°) in Mumbai.
+    const distance = (item: Station) => Math.hypot(item.lat - here.lat, (item.lon - here.lon) * 0.945) * 111;
+    const onThisLine = (item: Line) => (item.id === lineId ? 0 : 1);
+    const [found] = [...lines]
+      .sort((a, b) => onThisLine(a) - onThisLine(b))
+      .flatMap((item) => item.stations.map((stop) => ({ line: item, stop, km: distance(stop) })))
+      .sort((a, b) => a.km - b.km);
+    if (!found || found.km > 50) return setMessage('You are too far from the Mumbai network.');
+    pickLine(found.line.id);
+    pickStation(found.stop.id);
+    setMessage(`Nearest station: ${found.stop.name}, about ${found.km.toFixed(1)} km away.`);
+  };
+
+  const startReport = () => setDialog(session.get() ? 'report' : 'sign-in');
+
   /** Runs an action that needs an account, then refreshes what it may have changed. */
   const act = async (action: () => Promise<string>) => {
     if (!session.get()) return setDialog('sign-in');
@@ -97,94 +136,98 @@ export function App() {
   return (
     <>
       <header className="top">
-        <strong className="brand">LocalPulse</strong>
+        <strong className="brand"><Icon name="pulse" /> LocalPulse</strong>
         {me ? (
-          <button className="link" onClick={() => setTab('trust')}>Trust {me.trustScore}</button>
+          <button className="chip" onClick={() => setTab('trust')}><Icon name="shield" /> Trust {me.trustScore}</button>
         ) : (
-          <button className="link" onClick={() => setDialog('sign-in')}>Sign in</button>
+          <button className="chip" onClick={() => setDialog('sign-in')}>Sign in</button>
         )}
       </header>
 
-      <nav className="lines" aria-label="Line">
-        {lines.map((item) => (
-          <button
-            key={item.id}
-            aria-pressed={item.id === lineId}
-            style={{ '--line': item.color } as React.CSSProperties}
-            onClick={() => {
-              setLineId(item.id);
-              setReports(null);
-            }}
-          >
-            {item.name}
-          </button>
+      <div className="layout">
+        <div className="place">
+          <nav className="lines" aria-label="Line">
+            {lines.map((item) => (
+              <button
+                key={item.id}
+                aria-pressed={item.id === lineId}
+                style={{ '--line': item.color } as React.CSSProperties}
+                onClick={() => pickLine(item.id)}
+              >
+                {item.name}
+              </button>
+            ))}
+          </nav>
+
+          <div className="sign">
+            <label>
+              <span className="sr">Station</span>
+              <span lang="mr">{station?.nameMr ?? '\u00a0'}</span>
+              <select value={stationId} onChange={(event) => pickStation(event.target.value)}>
+                {line?.stations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            <button onClick={findNearest}><Icon name="near" /> Near me</button>
+          </div>
+
+          <Board departures={departures} onPick={(id) => { setTrain(id); setTab('trains'); }} />
+          {line && <LineMap line={line} stationId={stationId} reports={lineReports} onPick={pickStation} />}
+
+          {demo && (
+            <label className="demo">
+              <input type="checkbox" checked={atStation} onChange={(event) => setAtStation(event.target.checked)} />
+              Demo: act as if I am at this station
+            </label>
+          )}
+        </div>
+
+        <main>
+          {tab === 'reports' && line && station && (
+            <Feed
+              reports={reports}
+              stations={line.stations}
+              stationName={station.name}
+              onReport={startReport}
+              onVote={(id, stance) => act(async () => {
+                const result = await api.vote(id, stance, await position());
+                return result.mine?.counted ? 'Thanks. Your answer counts.' : notCounted(result);
+              })}
+            />
+          )}
+          {tab === 'trains' && station && (
+            <Trains
+              departures={departures}
+              revision={revision}
+              picked={train}
+              onPick={setTrain}
+              onReading={(serviceId, coach, level) => act(async () => {
+                const where = await position();
+                if (!where) return 'Turn on your location to report the crowd.';
+                await api.addCrowd({ serviceId, stationId, coach, level, position: where });
+                return `Thanks. Coach ${coach} updated.`;
+              })}
+            />
+          )}
+          {tab === 'trust' && (
+            <TrustPanel
+              me={me}
+              onSignIn={() => setDialog('sign-in')}
+              onSignOut={() => {
+                session.clear();
+                setMe(null);
+                setRevision((value) => value + 1);
+              }}
+            />
+          )}
+        </main>
+      </div>
+
+      <nav className="bar" aria-label="View">
+        {TABS.map(([id, name, icon]) => (
+          <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}><Icon name={icon} />{name}</button>
         ))}
+        <button className="report-button" onClick={startReport}><Icon name="plus" />Report</button>
       </nav>
-
-      <label className="sign">
-        <span>Station</span>
-        <select
-          value={stationId}
-          onChange={(event) => {
-            setStationId(event.target.value);
-            setReports(null);
-          }}
-        >
-          {line?.stations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-      </label>
-
-      {demo && (
-        <label className="demo">
-          <input type="checkbox" checked={atStation} onChange={(event) => setAtStation(event.target.checked)} />
-          Demo: act as if I am at this station
-        </label>
-      )}
-
-      <nav className="tabs" aria-label="View">
-        {(['reports', 'trains', 'trust'] as const).map((item) => (
-          <button key={item} aria-pressed={tab === item} onClick={() => setTab(item)}>
-            {{ reports: 'Reports', trains: 'Trains and crowd', trust: 'My trust' }[item]}
-          </button>
-        ))}
-      </nav>
-
-      <main>
-        {tab === 'reports' && line && (
-          <Feed
-            reports={reports}
-            stations={line.stations}
-            onReport={() => setDialog(session.get() ? 'report' : 'sign-in')}
-            onVote={(id, stance) => act(async () => {
-              const result = await api.vote(id, stance, await position());
-              return result.mine?.counted ? 'Thanks. Your answer counts.' : notCounted(result);
-            })}
-          />
-        )}
-        {tab === 'trains' && station && (
-          <Trains
-            departures={departures}
-            revision={revision}
-            onReading={(serviceId, coach, level) => act(async () => {
-              const where = await position();
-              if (!where) return 'Turn on your location to report the crowd.';
-              await api.addCrowd({ serviceId, stationId, coach, level, position: where });
-              return `Thanks. Coach ${coach} updated.`;
-            })}
-          />
-        )}
-        {tab === 'trust' && (
-          <TrustPanel
-            me={me}
-            onSignIn={() => setDialog('sign-in')}
-            onSignOut={() => {
-              session.clear();
-              setMe(null);
-              setRevision((value) => value + 1);
-            }}
-          />
-        )}
-      </main>
 
       {dialog === 'sign-in' && (
         <SignIn

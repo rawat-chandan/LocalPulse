@@ -1,0 +1,40 @@
+import type { ReactNode } from 'react';
+import type { ReportType } from './api';
+
+const PATHS = {
+  delay: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7v5.5l3.5 2" /></>,
+  missing: <><path d="M6 16V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v9M8 20l1.5-2M16 20l-1.5-2" strokeDasharray="3 2.5" /><path d="M10.3 8.6a1.8 1.8 0 1 1 2.6 1.7c-.6.3-.9.7-.9 1.3M12 14.4v.1" /></>,
+  cancelled: <><circle cx="12" cy="12" r="8.5" /><path d="m6 6 12 12" /></>,
+  block: <><path d="M4 9h16v6H4zM7 15v5M17 15v5M7 9V6M17 9V6" /><path d="m8 15 4-6M13 15l4-6" /></>,
+  platform: <><path d="M3 17h18M5 17v3M19 17v3" /><path d="M12 4 7.5 13h9zM12 8v2" /></>,
+  swap: <path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5" />,
+  other: <path d="M5 5h14v10h-7l-4 4v-4H5zM9 10h.1M12 10h.1M15 10h.1" />,
+  pulse: <path d="M2 12h4l3-7 5 14 3-7h5" />,
+  train: <><rect x="6" y="3.5" width="12" height="13" rx="3" /><path d="M6 10.5h12M9 13.8h.1M15 13.8h.1M9 16.5 7 20.5M15 16.5l2 4" /></>,
+  shield: <><path d="M12 3.5 19 6v5.5c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6z" /><path d="m9 12 2.2 2.2L15.2 10" /></>,
+  plus: <path d="M12 5v14M5 12h14" />,
+  near: <><circle cx="12" cy="12" r="6" /><path d="M12 2.5V6M12 18v3.5M2.5 12H6M18 12h3.5" /></>,
+  close: <path d="m6 6 12 12M18 6 6 18" />,
+  yes: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  no: <path d="m7 7 10 10M17 7 7 17" />,
+};
+
+export type IconName = keyof typeof PATHS;
+
+export const TYPE_ICON: Record<ReportType, IconName> = {
+  DELAY: 'delay',
+  TRAIN_NOT_ARRIVED: 'missing',
+  CANCELLED: 'cancelled',
+  MEGA_BLOCK: 'block',
+  PLATFORM_ISSUE: 'platform',
+  PLATFORM_CHANGE: 'swap',
+  OTHER: 'other',
+};
+
+export function Icon({ name }: { name: IconName }) {
+  const shape: ReactNode = PATHS[name];
+  return (
+    <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{shape}</svg>
+  );
+}
