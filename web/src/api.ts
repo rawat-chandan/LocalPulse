@@ -45,6 +45,20 @@ export type Explanation = {
 };
 export type Coach = { position: number; kind: 'GENERAL' | 'LADIES' | 'FIRST'; level: number | null; readings: number; reliable: boolean };
 export type TrainCrowd = { serviceId: string; destination: string; coaches: Coach[]; emptiest: number | null };
+export type SosKind = 'COMING' | 'CALLED';
+export type SosAlert = {
+  id: string;
+  stationId: string;
+  destination: string | null;
+  coach: number | null;
+  coachKind: Coach['kind'] | null;
+  createdAt: string;
+  ended: boolean;
+  coming: number;
+  called: number;
+  mine: boolean;
+  iAmComing: boolean;
+};
 export type Me = {
   handle: string;
   moderator: boolean;
@@ -102,6 +116,11 @@ export const api = {
   addCrowd: (body: object) => call<TrainCrowd>('/api/crowd', body),
   requestOtp: (phone: string) => call<{ sent: boolean; demoCode?: string }>('/api/auth/otp', { phone }),
   verifyOtp: (phone: string, code: string) => call<{ token: string }>('/api/auth/verify', { phone, code }),
+  sos: (station: string) => call<SosAlert[]>(`/api/sos?station=${station}`),
+  raiseSos: (body: object) => call<SosAlert>('/api/sos', body),
+  respondSos: (id: string, kind: SosKind, position: Position | null) =>
+    call<SosAlert>(`/api/sos/${id}/responses`, { kind, position }),
+  endSos: (id: string) => call<SosAlert>(`/api/sos/${id}/end`, {}),
   me: () => call<Me>('/api/me'),
 };
 

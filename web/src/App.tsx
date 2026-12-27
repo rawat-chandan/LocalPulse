@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ApiError, api, locate, session, type Departure, type Line, type Me, type Position, type Report, type Station } from './api';
+import { ApiError, api, locate, session, type Departure, type Line, type Me, type Position, type Report, type SosAlert, type Station } from './api';
 import { Board } from './Board';
 import { Feed } from './Feed';
 import { Icon } from './icons';
 import { LineMap } from './LineMap';
 import { ReportForm } from './ReportForm';
 import { SignIn } from './SignIn';
+import { SosBanner, SosDialog } from './Sos';
 import { Trains } from './Trains';
 import { TrustPanel } from './TrustPanel';
 import { NOT_COUNTED } from './text';
@@ -30,7 +31,8 @@ export function App() {
   const [train, setTrain] = useState<string>();
   const [departures, setDepartures] = useState<Departure[]>([]);
   const [me, setMe] = useState<Me | null>(null);
-  const [dialog, setDialog] = useState<'sign-in' | 'report' | null>(null);
+  const [dialog, setDialog] = useState<'sign-in' | 'report' | 'sos' | null>(null);
+  const [alerts, setAlerts] = useState<SosAlert[]>([]);
   const [message, setMessage] = useState('');
   const [revision, setRevision] = useState(0);
 
@@ -74,12 +76,24 @@ export function App() {
     const refresh = () => setRevision((value) => value + 1);
     stream.addEventListener('report', refresh);
     stream.addEventListener('crowd', refresh);
+    stream.addEventListener('sos', refresh);
     const timer = setInterval(refresh, 60_000);
     return () => {
       stream.close();
       clearInterval(timer);
     };
   }, [lineId]);
+
+  // Only signed-in people see alerts, so a stranger cannot watch for who is in trouble.
+  const signedIn = me !== null;
+  useEffect(() => {
+    if (!signedIn) return setAlerts([]);
+    let current = true;
+    api.sos(stationId).then((next) => current && setAlerts(next)).catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [signedIn, stationId, revision]);
 
   useEffect(() => {
     if (!message) return;
@@ -137,12 +151,27 @@ export function App() {
     <>
       <header className="top">
         <strong className="brand"><Icon name="pulse" /> LocalPulse</strong>
+        <button className="sos-button" onClick={() => setDialog('sos')}>SOS</button>
         {me ? (
           <button className="chip" onClick={() => setTab('trust')}><Icon name="shield" /> Trust {me.trustScore}</button>
         ) : (
           <button className="chip" onClick={() => setDialog('sign-in')}>Sign in</button>
         )}
       </header>
+
+      <SosBanner
+        alerts={alerts}
+        nameOf={(id) => lines.flatMap((item) => item.stations).find((item) => item.id === id)?.name ?? id}
+        onRespond={(id, kind) => act(async () => {
+          await api.respondSos(id, kind, kind === 'COMING' ? await position() : null);
+          return kind === 'COMING' ? 'They can see that someone is coming.' : 'They can see that someone called 139.';
+        })}
+        onEnd={(id) => act(async () => {
+          await api.endSos(id);
+          return 'Alert ended.';
+        })}
+        moderator={me?.moderator ?? false}
+      />
 
       <div className="layout">
         <div className="place">
@@ -237,6 +266,23 @@ export function App() {
             loadMe();
             setRevision((value) => value + 1);
           }}
+        />
+      )}
+      {dialog === 'sos' && (
+        <SosDialog
+          departures={departures}
+          signedIn={signedIn}
+          open={alerts.some((alert) => alert.mine)}
+          onSignIn={() => setDialog('sign-in')}
+          onClose={() => setDialog(null)}
+          onSend={(serviceId, coach) => act(async () => {
+            const where = await position();
+            if (!where) return 'Your location is off, so nobody was alerted. Call 139 now.';
+            const alert = await api.raiseSos({ serviceId, coach, position: where });
+            setAlerts((all) => [alert, ...all.filter((item) => item.id !== alert.id)]);
+            setDialog(null);
+            return 'People nearby with LocalPulse open can see your alert.';
+          })}
         />
       )}
       {dialog === 'report' && station && (

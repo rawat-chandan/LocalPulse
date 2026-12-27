@@ -184,6 +184,24 @@ legend { padding: 0; margin-bottom: 4px; }
 .boxes i { display: grid; place-items: center; height: 56px; background: var(--card); border: 2px solid var(--border); border-radius: 8px; font: 800 1.6rem/1 Mukta, sans-serif; }
 .code input:focus ~ .boxes .next { border-color: #2f6fed; }
 
+.sos-button { margin-left: auto; margin-right: 8px; background: #c81e24; color: #fff; border: 0; border-radius: 22px; padding: 0 18px; font-weight: 800; letter-spacing: 0.04em; }
+.sos-form { display: grid; gap: 14px; margin-top: 12px; }
+.helplines { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.helplines a { display: grid; gap: 2px; background: var(--card); color: var(--text); border: 2px solid #c81e24; border-radius: 10px; padding: 12px; text-decoration: none; line-height: 1.25; }
+.helplines .icon { color: #c81e24; font-size: 1.2rem; }
+.helplines b { font-size: 1.2rem; }
+.helplines span { font-size: 0.85rem; color: var(--muted); }
+.chips.three { grid-template-columns: repeat(3, 1fr); }
+.hold { position: relative; overflow: hidden; min-height: 72px; background: #c81e24; color: #fff; border: 0; border-radius: 12px; font-size: 1.15rem; font-weight: 800; touch-action: none; user-select: none; -webkit-user-select: none; }
+.hold i { position: absolute; inset: 0; background: #7d0f13; transform: scaleX(0); transform-origin: left; }
+.hold.holding i { transform: scaleX(1); transition: transform 1.5s linear; }
+.hold span { position: relative; }
+.sos { display: grid; gap: 8px; background: #a8161b; color: #fff; border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; animation: arrive 0.25s ease-out; }
+.sos h2 { margin: 0; font-size: 1.35rem; font-weight: 800; line-height: 1.2; }
+.sos-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sos-actions button, .sos-actions a, .safe { display: grid; place-items: center; min-height: 48px; background: #fff; color: #7d0f13; border: 0; border-radius: 8px; font-weight: 600; text-align: center; text-decoration: none; }
+.sos-actions button:disabled { opacity: 0.85; cursor: default; }
+
 .toast { position: fixed; z-index: 6; inset: auto 16px 88px; display: flex; justify-content: center; pointer-events: none; }
 .toast p { background: var(--text); color: var(--bg); border-radius: 8px; padding: 12px 16px; max-width: 480px; }
 
