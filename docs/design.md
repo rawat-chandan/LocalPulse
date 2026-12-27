@@ -1,0 +1,81 @@
+# Design
+
+## Trust score
+
+The `trust` module owns its own tables. Other modules can read a weight and hand back outcomes, nothing more.
+
+```
+accuracy   = (correct + 1) / (correct + wrong + 2)
+confidence = n / (n + 8)              n = correct + wrong
+weight     = 0.02 + 0.98 * confidence * max(0, 2 * accuracy - 1)
+```
+
+| History | Weight |
+| --- | --- |
+| New account | 0.02 |
+| 3 right | 0.18 |
+| 10 right | 0.47 |
+| 30 right | 0.75 |
+| 10 right, 10 wrong | 0.02 |
+| Mostly wrong | 0 |
+
+- A wrong report counts as 2, or 3 if it was part of a burst.
+- History loses half its value every 90 days.
+- At most 3 right reports are credited in 24 hours.
+- Agreeing with a report that is already settled earns nothing.
+- `trust_event` is append-only, so every score can be explained.
+
+**Cold start.** If only trusted users can confirm a report, someone has to be trusted first. Moderators have a
+weight of 1 and are set in the server config. Trust spreads from them to the users they agree with.
+
+## Settling a report
+
+Each side adds up the weights of the users who count. Accounts under 0.1 are "new" and share a cap of 0.3.
+
+- **Confirmed or rejected:** one side leads by 1.0 and has at least double the other, with two trusted users or a moderator.
+- **Disputed:** both sides reach 0.4.
+- **Over:** after confirmation, "not true" means it has ended, and the same rule closes the report.
+
+Order in the feed is `credibility * severity * freshness`, times 0.2 when the report is flagged as a burst.
+
+## Attacks and answers
+
+| Attack | Answer |
+| --- | --- |
+| Many new accounts report the same fake | The 0.3 cap. Startup fails if the cap is ever set above the settling lead |
+| They all do it at once | Burst flag: 8 or more accounts in 5 minutes, at least 70% new. Their weight drops to 0 |
+| They spread it over trains and platforms | Bursts are counted per station and report type |
+| Reporting from home | Location check. Such reports earn nothing if right and still cost trust if wrong |
+| Faked GPS that jumps around | More than 120 km/h between two stations does not count |
+| "The train never came", but it did | Compared with the timetable. Crowd readings from on board count against it |
+| Building trust fast, then lying | Daily credit limit, and wrong reports cost double |
+| Guessing sign-in codes | 5 tries per code, 3 codes per phone in 10 minutes, 20 per IP in an hour |
+
+A real incident also causes a rush of reports. That is why a burst needs mostly new accounts, and why trusted
+users keep their full weight during one.
+
+## Concurrency
+
+Every write about one station and report type takes a PostgreSQL advisory lock for the length of the transaction.
+This stops two people from creating the same report twice, and stops a report from settling twice when votes arrive
+together. Settling then takes one more lock for trust. The order is always topic first, trust second, so the two
+cannot deadlock. The cost is that votes on one topic wait in line, which is fine at this size.
+
+## Crowd meter
+
+The level of a coach is the average of recent readings, weighted by trust and by age (`exp(-minutes / 15)`).
+Only the latest reading per user counts. New accounts share a cap of 0.1 per coach, and a coach is only recommended
+once a trusted user has reported it.
+
+## Privacy
+
+- Phone numbers are stored as an HMAC with a key kept outside the database.
+- Coordinates are used for the check and dropped. Only the distance to the station is kept.
+- Reports never show who made them.
+
+## Known limits
+
+- A patient attacker with GPS spoofing can stay at one fake station and slowly build trust.
+- Two trusted accounts working together can confirm a false report, and there is no way yet to overturn it.
+- The schedule check is only as good as the timetable, which is sample data today.
+- Behind a proxy, the per-IP limit needs `server.forward-headers-strategy` set, or all users share one IP.
