@@ -16,6 +16,7 @@ All calls start with `/api` and use JSON. When the app runs, `/swagger-ui.html` 
 | `POST /api/auth/verify` | no | Checks the code and returns a token. Creates the account if it is new. Body: `phone`, `code` |
 | `POST /api/auth/guest` | no | Returns a token for a new guest account. Exists only on the public showcase |
 | `GET /api/me` | yes | Your name, trust score, and the last 20 changes with the score before and after |
+| `GET /api/me/activity` | yes | Counts of what you did, and the stations you report from most. Only for you |
 | `GET /api/me/reports` | yes | Your last 20 reports, closed ones too |
 
 ```
