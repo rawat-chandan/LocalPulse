@@ -115,7 +115,12 @@ export function Trains({ lineId, stations, stationId, departures, forecasts, rev
               <p>{crowd.emptiest ? 'It is the emptiest general coach right now.' : 'Tap a coach below and say how full it is.'}</p>
             </div>
           )}
-          <div className="rake">
+          <p className="hint">Each box is one coach. The colour shows how full it is.</p>
+          <p className="ends"><span>City end</span><span>Other end</span></p>
+          <div className="pointer" aria-hidden="true">
+            {(suggestion?.coach ?? crowd.emptiest) && <b style={{ gridColumn: suggestion?.coach ?? crowd.emptiest! }}>▼</b>}
+          </div>
+          <div className="rake crowd">
             {crowd.coaches.map((item) => (
               <button
                 key={item.position}
@@ -136,8 +141,20 @@ export function Trains({ lineId, stations, stationId, departures, forecasts, rev
             </div>
           )}
           <ul className="legend">
-            {LEVELS.map((name, index) => <li key={name}><i className={`level-${index + 1}`} />{name}</li>)}
+            {LEVELS.map((name, index) => {
+              const these = crowd.coaches.filter((item) => item.level !== null && Math.round(item.level) === index + 1);
+              return (
+                <li key={name}>
+                  <i className={`level-${index + 1}`} /><b>{name}</b>
+                  <span>{these.length > 0 ? `Coach ${these.map((item) => item.position).join(', ')}` : 'None'}</span>
+                </li>
+              );
+            })}
+            {crowd.coaches.some((item) => item.level === null) && (
+              <li><i /><b>No reports yet</b><span>Coach {crowd.coaches.filter((item) => item.level === null).map((item) => item.position).join(', ')}</span></li>
+            )}
           </ul>
+          {crowd.coaches.some((item) => item.level !== null && !item.reliable) && <p className="hint">Striped: only new accounts said so, so it is not sure.</p>}
           {selected ? (
             <div className="reading">
               <p><b>Coach {selected.position}{KIND[selected.kind] && `, ${KIND[selected.kind]}`}.</b> {describe(selected)}. {selected.readings} recent {selected.readings === 1 ? 'reading' : 'readings'}.</p>
