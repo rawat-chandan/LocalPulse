@@ -217,7 +217,7 @@ export function App() {
         <strong className="brand"><Icon name="pulse" /> LocalPulse</strong>
         <button className="sos-button" onClick={() => setDialog('sos')}>SOS</button>
         {me ? (
-          <button className="chip" onClick={() => setTab('profile')}><Icon name="person" /> Profile</button>
+          <button className="chip" onClick={() => setTab('profile')}><Icon name="shield" /> Trust {me.trustScore}</button>
         ) : session.get() ? (
           // The profile is not saved on the phone, so without network there is nothing to open.
           <span className="chip">Signed in</span>

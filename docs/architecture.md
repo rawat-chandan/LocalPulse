@@ -32,7 +32,7 @@ flowchart LR
 | Delay model | Guesses how late a train will be | The ML libraries are in Python, and the app keeps working when it is down |
 
 The app server is one program, not many microservices. It is split into packages by feature, and the web folders have
-matching names (`profile` shows what `trust` and `community` work out), so the code of a feature is easy to find on both sides.
+matching names (`profile` puts together what `trust`, `community` and `report` work out), so the code of a feature is easy to find on both sides.
 
 | Package | Does |
 | --- | --- |

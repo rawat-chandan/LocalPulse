@@ -295,9 +295,15 @@ the report end sooner.
 
 ## Profile
 
-Only the profile shows the full score, and only to its owner. `GET /api/me` returns it with the latest changes, each
-with the score before and after. The score fades with time and is not stored, so `TrustService.history` works the steps
-out again from `trust_event`. `GET /api/me/reports` lists the last 20 own reports, closed ones included.
+The Profile tab holds everything about a person, for that person only: names, activity, usual stations, own reports,
+then the trust score with its history, badges and the leaderboard. The top button shows the score and opens the tab.
+
+`GET /api/me` returns the score with its latest changes, each with the score before and after. The score fades with time
+and is not stored, so `TrustService.history` works the steps out again from `trust_event`.
+
+`GET /api/me/activity` counts the person's reports, answers and updates, and names the three stations most of their
+reports are about. That says where somebody travels, so it is never on the card others see. `GET /api/me/reports` lists
+the last 20 own reports, closed ones included.
 
 ## Badges and leaderboard
 

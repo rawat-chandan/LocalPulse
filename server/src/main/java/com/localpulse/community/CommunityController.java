@@ -21,10 +21,12 @@ import org.springframework.web.bind.annotation.RestController;
 class CommunityController {
 
     private final CommunityService community;
+    private final ActivityService activity;
     private final ReportService reports;
 
-    CommunityController(CommunityService community, ReportService reports) {
+    CommunityController(CommunityService community, ActivityService activity, ReportService reports) {
         this.community = community;
+        this.activity = activity;
         this.reports = reports;
     }
 
@@ -36,6 +38,11 @@ class CommunityController {
     @GetMapping("/api/me/badges")
     List<CommunityService.Progress> badges(@AuthenticationPrincipal Jwt jwt) {
         return community.badges(userId(jwt));
+    }
+
+    @GetMapping("/api/me/activity")
+    ActivityService.Activity activity(@AuthenticationPrincipal Jwt jwt) {
+        return activity.of(userId(jwt));
     }
 
     /** The small card behind the trust bar of a report. */

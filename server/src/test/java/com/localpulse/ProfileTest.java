@@ -12,7 +12,12 @@ import com.localpulse.auth.Role;
 import com.localpulse.auth.TokenService;
 import com.localpulse.common.ReportType;
 import com.localpulse.common.Stance;
+import com.localpulse.community.ActivityService;
+import com.localpulse.community.ActivityService.Activity;
+import com.localpulse.community.ActivityService.Place;
 import com.localpulse.community.CommunityService;
+import com.localpulse.queue.NewQueueReading;
+import com.localpulse.queue.QueueService;
 import com.localpulse.report.NewReport;
 import com.localpulse.report.ReportService;
 import com.localpulse.report.ReportStatus;
@@ -30,6 +35,10 @@ class ProfileTest extends IntegrationTest {
     ReportService reports;
     @Autowired
     CommunityService community;
+    @Autowired
+    ActivityService activity;
+    @Autowired
+    QueueService queue;
     @Autowired
     TokenService tokens;
     @Autowired
@@ -115,8 +124,28 @@ class ProfileTest extends IntegrationTest {
     }
 
     @Test
+    void activityCountsOwnWorkAndTheStationsUsedMost() {
+        UUID user = newUser();
+        settle(report(user, 1), Stance.CONFIRM);
+        report(user, 2);
+        reports.submit(user, new NewReport(ReportType.PLATFORM_ISSUE, "western", "bandra", null, 1, null, null, null));
+        reports.vote(user, report(newUser(), 3).id(), Stance.CONFIRM, at("dadar"));
+        queue.add(user, "dadar", new NewQueueReading(2, at("dadar")));
+
+        Activity done = activity.of(user);
+        assertThat(done.reports()).isEqualTo(3);
+        assertThat(done.confirmed()).isEqualTo(1);
+        assertThat(done.answers()).isEqualTo(1);
+        assertThat(done.queueUpdates()).isEqualTo(1);
+        assertThat(done.coachUpdates() + done.lostPosts() + done.sosAnswers()).isZero();
+        assertThat(done.places()).containsExactly(new Place("dadar", 2), new Place("bandra", 1));
+        assertThat(activity.of(newUser()).places()).isEmpty();
+    }
+
+    @Test
     void ownReportsNeedAnAccount() throws Exception {
         mvc.perform(get("/api/me/reports")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/me/activity")).andExpect(status().isUnauthorized());
     }
 
     private ReportView report(UUID user, int platform) {
