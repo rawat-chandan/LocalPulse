@@ -33,6 +33,7 @@ export type Report = {
   scheduleCheck: 'CONSISTENT' | 'CONTRADICTED' | 'NOT_APPLICABLE';
   createdAt: string;
   mine: { stance: Stance; counted: boolean; locationCheck: LocationResult } | null;
+  train: { destination: string; due: number } | null;
 };
 export type Side = {
   trusted: number;

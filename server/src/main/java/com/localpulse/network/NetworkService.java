@@ -1,6 +1,7 @@
 package com.localpulse.network;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,10 @@ public class NetworkService {
     }
 
     public record Departure(String serviceId, String direction, String destination, int cars, boolean fast, boolean ac, int minute) {
+    }
+
+    /** A train at one station, as people name it: "the 10:17 to Virar". */
+    public record Call(String serviceId, String stationId, String destination, int due) {
     }
 
     public record Coach(int position, String kind) {
@@ -89,6 +94,18 @@ public class NetworkService {
     public Optional<Integer> dueMinute(String serviceId, String stationId) {
         return jdbc.sql("select minute from service_stop where service_id = ? and station_id = ?")
                 .params(serviceId, stationId).query(Integer.class).optional();
+    }
+
+    /** Every stop of these trains. */
+    public List<Call> calls(Collection<String> serviceIds) {
+        if (serviceIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                select v.id as service_id, t.station_id, d.name as destination, t.minute as due
+                from service v join service_stop t on t.service_id = v.id join station d on d.id = v.destination
+                where v.id in (:ids)
+                """).param("ids", serviceIds).query(Call.class).list();
     }
 
     public boolean anyTrainBetween(String lineId, String stationId, int from, int to) {

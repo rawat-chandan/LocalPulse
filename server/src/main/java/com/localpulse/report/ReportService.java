@@ -5,11 +5,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -149,8 +151,10 @@ public class ReportService {
                 .toList();
         Map<UUID, List<Evidence>> byReport = evidence.findByReportIdIn(live.stream().map(Report::getId).toList())
                 .stream().collect(Collectors.groupingBy(Evidence::getReportId));
+        Map<UUID, ReportView.Train> trains = trains(live);
         return live.stream()
-                .map(report -> ReportView.of(report, byReport.getOrDefault(report.getId(), List.of()), viewer, now))
+                .map(report -> ReportView.of(report, byReport.getOrDefault(report.getId(), List.of()), viewer, now,
+                        trains.get(report.getId())))
                 // Until someone at the station backs it, only its author sees a report.
                 .filter(view -> view.confirmations() > 0 || view.mine() != null)
                 .sorted(Comparator.comparingDouble(ReportView::priority).reversed())
@@ -215,7 +219,24 @@ public class ReportService {
             settleIfDecided(report);
         }
         events.publishEvent(new LiveEvent(report.getLineId(), "report"));
-        return ReportView.of(report, evidence.findByReportId(report.getId()), userId, now);
+        return ReportView.of(report, evidence.findByReportId(report.getId()), userId, now,
+                trains(List.of(report)).get(report.getId()));
+    }
+
+    /** The train each report is about, by report. */
+    private Map<UUID, ReportView.Train> trains(List<Report> about) {
+        List<Report> named = about.stream().filter(report -> report.getServiceId() != null).toList();
+        Map<List<String>, NetworkService.Call> calls = network
+                .calls(named.stream().map(Report::getServiceId).collect(Collectors.toSet())).stream()
+                .collect(Collectors.toMap(call -> List.of(call.serviceId(), call.stationId()), Function.identity()));
+        Map<UUID, ReportView.Train> trains = new HashMap<>();
+        for (Report report : named) {
+            NetworkService.Call call = calls.get(List.of(report.getServiceId(), report.getStationId()));
+            if (call != null) {
+                trains.put(report.getId(), new ReportView.Train(call.destination(), call.due()));
+            }
+        }
+        return trains;
     }
 
     /** A burst taints every open report of that type at the station, not only the one that tipped it over. */

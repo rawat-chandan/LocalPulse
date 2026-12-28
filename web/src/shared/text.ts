@@ -72,7 +72,13 @@ export function ago(iso: string) {
   return minutes < 2880 ? `${Math.floor(minutes / 60)} h ago` : `${Math.floor(minutes / 1440)} days ago`;
 }
 
+/** "10:17 pm to Virar: platform changed to 2" */
 export function title(report: Report) {
+  const what = claim(report);
+  return report.train ? `${clock(report.train.due)} to ${report.train.destination}: ${what[0].toLowerCase()}${what.slice(1)}` : what;
+}
+
+function claim(report: Report) {
   const name = REPORT_TYPES[report.type];
   if (report.type === 'PLATFORM_ISSUE') return `Problem on platform ${report.platform}`;
   if (report.type === 'PLATFORM_CHANGE' && report.platform) return `Platform changed to ${report.platform}`;
