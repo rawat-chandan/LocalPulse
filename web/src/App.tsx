@@ -336,7 +336,7 @@ export function App() {
                 })}
               />
               <LastTrains line={line} station={station} reminder={lastTrain.reminder} onRemind={lastTrain.set} />
-              <ReservedCoaches lineId={lineId} stationId={stationId} stationName={station.name} />
+              <ReservedCoaches lineId={lineId} stationId={stationId} stationName={station.name} departures={departures} revision={revision} />
             </>
           )}
           {tab === 'lost' && line && station && (

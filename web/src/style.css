@@ -313,6 +313,9 @@ legend { padding: 0; margin-bottom: 4px; }
 .rake.small .coach { height: 38px; justify-content: center; }
 .rake .here { background: var(--sign); color: var(--ink); border-color: var(--ink); }
 .spots li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+.spots.least li { display: grid; gap: 2px; }
+.spots.least span { text-align: left; }
+.spots.least span b { color: var(--text); }
 .spots span { color: var(--muted); text-align: right; }
 .wait { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 8px; border-left: 8px solid var(--border); background: var(--bg); }
 .wait strong { font-size: 1.3rem; }
