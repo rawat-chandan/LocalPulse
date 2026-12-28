@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Report, Stance, Station } from '../shared/api';
 import { Icon, TYPE_ICON } from '../shared/icons';
 import { useSavedAt } from '../offline/status';
-import { STATUS, ago, title } from '../shared/text';
+import { NOT_COUNTED, STATUS, ago, title } from '../shared/text';
 import { Why } from './Why';
 
 type Props = {
@@ -50,7 +50,7 @@ function Card({ report, place, onVote }: { report: Report; place: string; onVote
           <Icon name="no" /> {report.status === 'VERIFIED' ? 'It is over' : 'Not true'} <span>{report.denials}</span>
         </button>
       </div>
-      {report.mine && !report.mine.counted && <p className="meta">Your answer is saved but does not count.</p>}
+      {report.mine && !report.mine.counted && <p className="warning">{NOT_COUNTED[report.mine.locationCheck]}{report.confirmations === 0 && report.mine.stance === 'CONFIRM' && ' Only you can see it for now.'}</p>}
     </li>
   );
 }

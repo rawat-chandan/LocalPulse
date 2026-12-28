@@ -33,12 +33,13 @@ export const LEVELS = ['Seats free', 'Room to stand', 'Packed', 'Cannot board'];
 
 export const WATER_LEVELS = ['Water beside the tracks', 'Water on the tracks', 'Trains cannot pass'];
 
+/** Why an answer adds nothing. Shown right after sending it, and on the card. */
 export const NOT_COUNTED: Record<LocationResult, string> = {
   NEAR: '',
-  NO_LOCATION: 'Saved, but it does not count because your location is off.',
-  LOW_ACCURACY: 'Saved, but it does not count because your location is too vague.',
-  TOO_FAR: 'Saved, but it does not count because you are not near this station.',
-  IMPOSSIBLE_TRAVEL: 'Saved, but it does not count because you were far away a moment ago.',
+  NO_LOCATION: 'Your location is off, so this is marked less credible.',
+  LOW_ACCURACY: 'Your phone is not sure where you are, so this is marked less credible.',
+  TOO_FAR: 'You are far from this station, so this is marked less credible.',
+  IMPOSSIBLE_TRAVEL: 'A short while ago you answered at a station far from here, so this is marked less credible.',
 };
 
 export const NO_LOCATION = {
