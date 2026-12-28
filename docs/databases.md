@@ -49,7 +49,7 @@ erDiagram
 
 | Table | One row is | Worth knowing |
 | --- | --- | --- |
-| `report` | One claim, such as "platform 3 blocked at Dadar" | Status, weight on each side, burst flags, when it runs out |
+| `report` | One claim, such as "platform 3 blocked at Dadar" | Status, weight on each side, burst flags, when it runs out, and `author_id`, who may edit or delete it |
 | `evidence` | One person's yes or no | One per person and report. Keeps the trust weight at that moment and the distance, not the location |
 
 ### Trains and stations
@@ -58,8 +58,8 @@ These come with the app and do not change while it runs. **Timetable, exits and 
 
 | Table | One row is |
 | --- | --- |
-| `line`, `station` | A line. A station with its Marathi name and location |
-| `line_station` | A station's place on a line, in km |
+| `line`, `station` | A line. A station with its Marathi name and location, and a Hindi name on the newer branches |
+| `line_station` | A station's place on a line, in km, and the `branch` it is on |
 | `service`, `service_stop` | A train, with `fast` and `ac`. The minute it stops at a station |
 | `coach_layout`, `reserved_compartment` | What kind each coach is. Which coaches have a disabled compartment |
 | `station_exit` | An exit, and the coach that stops beside it |
@@ -68,7 +68,7 @@ These come with the app and do not change while it runs. **Timetable, exits and 
 
 | Table | One row is | Worth knowing |
 | --- | --- | --- |
-| `crowd_reading` | "Coach 4 is half full" | Used for 45 minutes in the app, and later to train the delay model |
+| `crowd_reading` | "Coach 4 is half full" | `in_coach` is where the person was. Used for 45 minutes in the app, and later to train the delay model |
 | `queue_reading` | "The ticket queue takes 10 minutes" | Used for 45 minutes |
 | `sos_alert` | A call for help | Nearest station only. A unique index allows one open alert per person |
 | `sos_response` | "I am coming" or "I called" | |

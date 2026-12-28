@@ -64,7 +64,16 @@ This stops two people from creating the same report twice, and stops a report fr
 together. Settling then takes one more lock for trust. The order is always topic first, trust second, so the two
 cannot deadlock. The cost is that votes on one topic wait in line, which is fine at this size.
 
+## Your own report
+
+The author can edit a report for 15 minutes while nobody else has answered, and delete it until others confirm it. After
+that it belongs to everyone who answered, so changing it would change what they said yes to. Authors cannot vote on their
+own report.
+
 ## Crowd meter
+
+A person can only report the coach they are in and the ones next to it, because nobody can see further. The coach they
+name first stays theirs on that train for 10 minutes.
 
 The level of a coach is the average of recent readings, weighted by trust and by age (`exp(-minutes / 15)`).
 Only the latest reading per user counts. New accounts share a cap of 0.1 per coach, and a coach is only recommended
@@ -134,17 +143,28 @@ long wait, the app suggests RailOne, the railway app that replaced UTS on 1 Marc
 
 ## Last train
 
-`GET /api/stations/{id}/last-trains?line=` gives the last train in each direction. A person can ask for a warning 20
+`GET /api/stations/{id}/last-trains?line=` gives the last train to each end of the line, because the last one to Kasara
+is not the last one to Kalyan. The service day ends at 3 am, so a train at 00:30 still belongs to the evening before. A person can ask for a warning 20
 minutes before one of them. The choice stays on the phone, because the server has no need to know when somebody goes
 home. The app checks the clock every 20 seconds and shows a banner, and a notification if the person allowed it.
 
 **Limits:** the warning works only while the app is open, and the timetable is sample data, so the app says not to rely
 on it for a real journey.
 
+## Branches
+
+Each line is one stretch from the city that then splits: Central at Kalyan (Kasara, Khopoli), Harbour at Wadala Road
+(Panvel, Goregaon). `line_station.branch` holds the branch, and is empty on the shared stretch. Two stations are on one
+route when either has no branch or both have the same. Water at Titwala therefore warns the Kasara branch, not Khopoli.
+
+The kilometres are rounded, the branch trains are sample data, and the Hindi names were not checked against the boards.
+
 ## Ladies and disabled coaches
 
 `GET /api/stations/{id}/reserved-coaches?line=` says where these coaches stop on the platform and which exit is closest,
-so nobody has to run along a train that is about to leave. It needs no train, because a rake keeps its order all day.
+so nobody has to run along a train that is about to leave. Above them, the app names the least crowded general coach of
+the next train each way, from the crowd meter, and the exit to stand near. The ladies and disabled part
+needs no train, because a rake keeps its order all day.
 Trains do not turn round, so coach 1 is always at the city end.
 
 A ladies coach is a whole coach and lives in `coach_layout`. A disabled compartment is part of a coach, so it has its own
@@ -171,8 +191,8 @@ stations and run at 45 km/h.
 AC trains are few, so waiting for one only pays if it is coming. `GET /api/stations/{id}/ac-trains?line=` lists only
 those, each with what commuters said in the last hour: on time, late by how much, cancelled, or **unknown**. A train that
 nobody mentioned is shown as unknown, never as on time. The status comes from the same place as in "Fast or slow", but
-without the forecast, because a guess would look like news here. A train that is more than 15 minutes over its time
-without a word is dropped from the list.
+without the forecast, because a guess would look like news here. With `to`,
+only trains that go there are listed. A train whose time has passed is dropped, unless people say that it is late.
 
 Which trains are AC is sample data. Newspapers list some new timings, but no complete public list was found.
 

@@ -26,7 +26,7 @@ A trust score decides how much each voice counts, so a group of fake accounts ca
 - **Coach-wise crowd meter**, and which coach to board for your exit.
 - **Delay forecast** from a small machine learning model, with the reasons.
 - **Fast or slow:** which train gets there first, delays included.
-- **AC trains** with their live status, or "unknown" when nobody has said anything.
+- **AC trains** to your station, with their live status, or "unknown" when nobody has said anything.
 - **Ticket queue meter**, and where the ladies and disabled coaches stop.
 
 **Warnings**
@@ -119,8 +119,8 @@ Do not plan a real trip with it yet. The timetable is **generated**, not the off
 Exits and coach positions are samples too. The delay model has only learned from **made-up data**: that shows the
 pipeline works, and says nothing about real trains.
 
-Station coordinates were checked against [DataMeet](https://github.com/datameet/railways) and Wikipedia: all are within
-300 m, except Seawoods-Darave, which has no second source yet.
+Station coordinates come from [DataMeet](https://github.com/datameet/railways) and Wikipedia. The two agree within 300 m,
+except for Seawoods-Darave and the branches to Kasara, Khopoli and Dahanu Road, which were not checked twice.
 Rain comes from [Open-Meteo](https://open-meteo.com/). LocalPulse is not connected to Indian Railways.
 
 ## Helplines
