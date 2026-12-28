@@ -65,7 +65,7 @@ function PostForm({ kind, line, stationId, act, onClose }: { kind: LostKind; lin
           </label>
           <label>
             Coach (optional)
-            <input type="number" inputMode="numeric" min="1" max="15" value={coach} onChange={(event) => setCoach(event.target.value)} />
+            <input type="number" inputMode="numeric" min="1" max="15" placeholder="e.g. Coach 4" value={coach} onChange={(event) => setCoach(event.target.value)} />
           </label>
         </div>
         <label>
