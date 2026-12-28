@@ -173,6 +173,7 @@ main { margin-top: 12px; }
 .reporter ul { display: flex; flex-wrap: wrap; gap: 4px 12px; width: 100%; font-size: 0.85rem; }
 .history small { display: block; color: var(--muted); }
 .history li > :last-child { flex: none; max-width: 40%; text-align: right; font-weight: 600; }
+.history + .meta { margin-top: 8px; }
 .history .up { color: var(--good); }
 .history .down { color: var(--bad); }
 .score .primary { margin-top: 12px; }

@@ -15,7 +15,8 @@ All calls start with `/api` and use JSON. When the app runs, `/swagger-ui.html` 
 | `POST /api/auth/otp` | no | Sends a sign-in code. Body: `phone` like `+919876543210` |
 | `POST /api/auth/verify` | no | Checks the code and returns a token. Creates the account if it is new. Body: `phone`, `code` |
 | `POST /api/auth/guest` | no | Returns a token for a new guest account. Exists only on the public showcase |
-| `GET /api/me` | yes | Your trust score and what changed it |
+| `GET /api/me` | yes | Your name, trust score, and the last 20 changes with the score before and after |
+| `GET /api/me/reports` | yes | Your last 20 reports, closed ones too |
 
 ```
 curl -X POST localhost:8080/api/auth/otp -H 'Content-Type: application/json' -d '{"phone":"+919876543210"}'
@@ -34,6 +35,7 @@ In demo mode the first answer contains the code as `demoCode`.
 | `POST /api/reports/{id}/delete` | yes | Takes back your own report, unless others confirmed it |
 | `POST /api/reports/{id}/votes` | yes | Says yes or no to somebody else's report. Body: `stance` is `CONFIRM` or `DENY`, `position` |
 | `GET /api/reports/{id}/why` | no | Shows how the result came about: weights on both sides and what is missing |
+| `GET /api/reports/{id}/reporter` | yes | The card behind an open report: `name` (or `null`), `level` (`NEW`, `TRUSTED`, `MODERATOR`) and `badges`. Nothing else |
 | `POST /api/reports/draft` | yes | Turns a sentence into a filled form. Saves nothing. Body: `text` |
 
 Body of `POST /api/reports`:

@@ -40,6 +40,7 @@ A trust score decides how much each voice counts, so a group of fake accounts ca
 
 - **Lost and found** by line, with possible matches and private messages.
 - **Badges and a leaderboard** for people who are right often. Joining is optional.
+- **Profile** with your score, how it changed, and your reports.
 
 ## Run it
 
