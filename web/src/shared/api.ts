@@ -33,6 +33,7 @@ export type Report = {
   suspicious: boolean;
   scheduleCheck: 'CONSISTENT' | 'CONTRADICTED' | 'NOT_APPLICABLE';
   createdAt: string;
+  expiresAt: string;
   mine: { stance: Stance; counted: boolean; locationCheck: LocationResult } | null;
   train: { destination: string; due: number } | null;
   /** Set on your own reports only. */
@@ -139,6 +140,8 @@ export type LineWater = {
 };
 export type BadgeId = 'FIRST_RIGHT' | 'FIVE_IN_A_ROW' | 'FAKE_SPOTTER' | 'LINE_REGULAR' | 'TEN_RIGHT' | 'FIFTY_RIGHT';
 export type BadgeProgress = { badge: BadgeId; have: number; needed: number; earned: boolean };
+/** `name` is null when they picked none. */
+export type ReporterCard = { name: string | null; level: 'NEW' | 'TRUSTED' | 'MODERATOR'; badges: BadgeId[] };
 export type Leaderboard = {
   days: number;
   rows: { rank: number; nickname: string; points: number; right: number; wrong: number; mine: boolean }[];
@@ -160,10 +163,12 @@ export type SosAlert = {
 };
 export type Me = {
   handle: string;
+  /** The name they chose to show others, if any. */
+  nickname: string | null;
   moderator: boolean;
   trustScore: number;
   established: boolean;
-  history: { reportId: string; outcome: 'CORRECT' | 'WRONG'; amount: number; at: string }[];
+  history: { reportId: string; outcome: 'CORRECT' | 'WRONG'; amount: number; at: string; before: number; after: number; type: ReportType | null; stationId: string | null }[];
 };
 
 /** Empty when the API is on the same site as this page. */
@@ -240,6 +245,7 @@ export const api = {
   water: (line: string) => call<LineWater>(`/api/lines/${line}/water`),
   reports: (line: string, station: string) => call<Report[]>(`/api/reports?line=${line}&station=${station}`),
   lineReports: (line: string) => call<Report[]>(`/api/reports?line=${line}`),
+  reporter: (id: string) => call<ReporterCard>(`/api/reports/${id}/reporter`),
   why: (id: string) => call<Explanation>(`/api/reports/${id}/why`),
   draft: (text: string) => call<SpokenReport>('/api/reports/draft', { text }),
   submit: (body: object) => call<Report>('/api/reports', body),
@@ -261,6 +267,7 @@ export const api = {
   requestOtp: (phone: string) => call<{ sent: boolean; demoCode?: string }>('/api/auth/otp', { phone }),
   guest: () => call<{ token: string }>('/api/auth/guest', {}),
   verifyOtp: (phone: string, code: string) => call<{ token: string }>('/api/auth/verify', { phone, code }),
+  myReports: () => call<Report[]>('/api/me/reports'),
   badges: () => call<BadgeProgress[]>('/api/me/badges'),
   leaderboard: () => call<Leaderboard>('/api/leaderboard'),
   setNickname: (nickname: string | null) => call<Leaderboard>('/api/me/nickname', { nickname }),

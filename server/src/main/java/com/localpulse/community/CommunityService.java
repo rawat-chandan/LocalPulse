@@ -11,8 +11,11 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import com.localpulse.auth.AccountService;
+import com.localpulse.auth.AppUser;
 import com.localpulse.common.ApiException;
 import com.localpulse.common.RateLimiter;
+import com.localpulse.trust.Trust;
+import com.localpulse.trust.TrustService;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -36,6 +39,20 @@ public class CommunityService {
     public record Leaderboard(int days, List<Row> rows, String nickname) {
     }
 
+    public enum Level {
+        NEW, TRUSTED, MODERATOR
+    }
+
+    /**
+     * All that others can learn about the person behind a report. No account id or name either, so two reports of
+     * somebody who picked no name cannot be linked by it.
+     *
+     * @param name   the one they picked themselves, or null
+     * @param badges only those they have earned
+     */
+    public record Card(String name, Level level, List<Badge> badges) {
+    }
+
     private record Counts(int right, int streak, int fakes, int bestLine) {
     }
 
@@ -47,14 +64,26 @@ public class CommunityService {
 
     private final JdbcClient jdbc;
     private final AccountService accounts;
+    private final TrustService trust;
     private final RateLimiter limiter;
     private final Clock clock;
 
-    public CommunityService(JdbcClient jdbc, AccountService accounts, RateLimiter limiter, Clock clock) {
+    public CommunityService(JdbcClient jdbc, AccountService accounts, TrustService trust, RateLimiter limiter,
+            Clock clock) {
         this.jdbc = jdbc;
         this.accounts = accounts;
+        this.trust = trust;
         this.limiter = limiter;
         this.clock = clock;
+    }
+
+    @Transactional(readOnly = true)
+    public Card card(UUID userId) {
+        AppUser user = accounts.get(userId);
+        Trust score = trust.of(userId, user.getRole());
+        return new Card(user.getNickname(),
+                score.moderator() ? Level.MODERATOR : score.established() ? Level.TRUSTED : Level.NEW,
+                badges(userId).stream().filter(Progress::earned).map(Progress::badge).toList());
     }
 
     /** Only credited events count (amount above 0), so the daily limit holds here as well. */

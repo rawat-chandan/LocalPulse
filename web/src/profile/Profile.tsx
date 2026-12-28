@@ -1,8 +1,9 @@
-import type { Me } from '../shared/api';
+import type { Me, Station } from '../shared/api';
 import { Badges } from '../community/Badges';
 import { Leaders } from '../community/Leaders';
 import { Icon } from '../shared/icons';
-import { ago } from '../shared/text';
+import { REPORT_TYPES, ago } from '../shared/text';
+import { MyReports } from './MyReports';
 
 /** Matches established-weight in the server config: from here on, a voice is no longer "new". */
 const ESTABLISHED = 10;
@@ -26,22 +27,27 @@ function Dial({ score }: { score: number }) {
 
 type Props = {
   me: Me | null;
+  stations: Station[];
   revision: number;
   act: (action: () => Promise<string>) => Promise<void>;
   onSignIn: () => void;
   onSignOut: () => void;
 };
 
-export function TrustPanel({ me, revision, act, onSignIn, onSignOut }: Props) {
+export function Profile({ me, stations, revision, act, onSignIn, onSignOut }: Props) {
   const [name, meaning] = me ? level(me) : [];
+  const nameOf = (id: string) => stations.find((station) => station.id === id)?.name ?? id;
   return (
     <>
       {me ? (
         <section className="score">
+          <h2>{me.nickname ?? me.handle}</h2>
           <Dial score={me.trustScore} />
-          <h2>{name}</h2>
+          <h3>{name}</h3>
           <p>{meaning}</p>
-          <p className="meta">Your reports never show who you are. Your account is {me.handle}.</p>
+          <p className="meta">{me.nickname
+            ? 'Others see this name on the leaderboard, and with your trust level and badges on your reports.'
+            : 'Only you see this account name. On your reports, others see "A commuter", your trust level and your badges.'}</p>
           <button className="link" onClick={onSignOut}>Sign out</button>
         </section>
       ) : (
@@ -52,7 +58,27 @@ export function TrustPanel({ me, revision, act, onSignIn, onSignOut }: Props) {
           <button className="primary" onClick={onSignIn}>Sign in or sign up</button>
         </section>
       )}
+      {me && me.history.length > 0 && (
+        <section>
+          <h2>How your score changed</h2>
+          <ul className="history">
+            {me.history.map((item) => (
+              <li key={item.reportId}>
+                <span>
+                  <b>{item.outcome === 'WRONG' ? 'You were wrong' : item.amount > 0 ? 'You were right' : 'You were right, daily limit reached'}</b>
+                  <small>{item.type && `${REPORT_TYPES[item.type]} at ${nameOf(item.stationId!)}, `}{ago(item.at)}</small>
+                </span>
+                {!me.moderator && <span className={item.after > item.before ? 'up' : item.after < item.before ? 'down' : ''}>
+                  {item.after === item.before ? `Stays ${item.after}` : `${item.before} to ${item.after}`}
+                </span>}
+              </li>
+            ))}
+          </ul>
+          <p className="meta">Old results count less as time passes, so the score also drops slowly by itself.</p>
+        </section>
+      )}
       {me && <Badges revision={revision} />}
+      {me && <MyReports nameOf={nameOf} revision={revision} />}
       <Leaders signedIn={me !== null} revision={revision} act={act} />
       <h2>How trust works</h2>
       <ul className="rules">
@@ -61,19 +87,6 @@ export function TrustPanel({ me, revision, act, onSignIn, onSignOut }: Props) {
         <li><b>Wrong costs double</b>And three times as much if it was part of a rush of fakes.</li>
         <li><b>Be there</b>Only answers given near the station count.</li>
       </ul>
-      {me && me.history.length > 0 && (
-        <>
-          <h2>Recent changes</h2>
-          <ul className="history">
-            {me.history.map((item) => (
-              <li key={item.reportId}>
-                <span>{item.outcome === 'WRONG' ? 'You were wrong' : item.amount > 0 ? 'You were right' : 'You were right, daily limit reached'}</span>
-                <span className="meta">{ago(item.at)}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
     </>
   );
 }

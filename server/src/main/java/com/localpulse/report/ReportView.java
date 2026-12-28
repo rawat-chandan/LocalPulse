@@ -42,7 +42,8 @@ public record ReportView(UUID id, ReportType type, String lineId, String station
                         .map(item -> new Mine(item.getStance(), item.counts(), item.getLocationCheck()))
                         .orElse(null),
                 train,
-                report.by(viewer) ? new Own(alone && report.editable(now), !report.getStatus().settled()) : null);
+                report.by(viewer) ? new Own(alone && report.live(now) && report.editable(now),
+                        report.live(now) && !report.getStatus().settled()) : null);
     }
 
     private static int count(List<Evidence> evidence, Stance stance) {

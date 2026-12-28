@@ -293,13 +293,20 @@ is back. The server handles it with care:
 **Limits:** reports are sent when the app is open. A phone could lie about `madeAt`, but that gains nothing: it only makes
 the report end sooner.
 
+## Profile
+
+Only the profile shows the full score, and only to its owner. `GET /api/me` returns it with the latest changes, each
+with the score before and after. The score fades with time and is not stored, so `TrustService.history` works the steps
+out again from `trust_event`. `GET /api/me/reports` lists the last 20 own reports, closed ones included.
+
 ## Badges and leaderboard
 
 Both are worked out from `trust_event` when asked for, and never stored. They cannot drift from the real history, and
 the daily credit limit and the penalties apply to them without extra code.
 
 - Points are the credits of the last 30 days minus the penalties, so guessing often does not pay.
-- **Nobody is listed unless they pick a name.** Leaving removes it. Reports still never show who made them.
+- **Nobody is listed unless they pick a name.** Leaving removes it. The same name is shown on the card
+  behind their reports, and the app says so before they pick one.
 - Moderators are left out, because their own word settles reports.
 - Names that look official, such as "RPF Dadar", are refused.
 
@@ -314,7 +321,11 @@ pay off for searching many points at once, for example "all reports within 2 km"
 
 - Phone numbers are stored as an HMAC with a key kept outside the database.
 - Coordinates are used for the check and dropped. Only the distance to the station is kept.
-- Reports never show who made them.
+- A report does not say who made it. Signed-in users who tap its trust bar see a card with three things: the name the
+  person picked (else "A commuter"), their level (new, trusted, moderator) and their badges. No score, account id, phone
+  or location. It works only while the report is open, so nobody's past reports can be looked up.
+- Somebody who picks a name can be followed by it from one open report to the next, stations included. Without a name
+  this is much harder, though rare badges could still give a hint.
 
 ## Known limits
 

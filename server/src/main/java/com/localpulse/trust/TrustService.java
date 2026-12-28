@@ -4,6 +4,7 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -25,7 +26,17 @@ public class TrustService {
     public record Outcome(UUID userId, boolean correct, boolean burst) {
     }
 
-    public record HistoryItem(UUID reportId, String outcome, double amount, Instant at) {
+    /**
+     * One change of the score.
+     *
+     * @param before    the score just before, from 0 to 100. Older results fade, so it can be lower than the last `after`
+     * @param type      what the report was about, or null when it is gone
+     */
+    public record HistoryItem(UUID reportId, String outcome, double amount, Instant at, int before, int after,
+            String type, String stationId) {
+    }
+
+    private record Event(UUID reportId, String outcome, double amount, Instant at, String type, String stationId) {
     }
 
     private record Profile(double correct, double wrong, Instant updatedAt) {
@@ -91,16 +102,34 @@ public class TrustService {
                 .update();
     }
 
+    /** The latest changes first. The score is never stored, so each one is worked out again from the start. */
     @Transactional(readOnly = true)
     public List<HistoryItem> history(UUID userId, int limit) {
-        return jdbc.sql("""
-                select report_id, outcome, amount, created_at from trust_event
-                where user_id = ? order by created_at desc limit ?
+        List<Event> events = jdbc.sql("""
+                select t.report_id, t.outcome, t.amount, t.created_at as at, r.type, r.station_id
+                from trust_event t left join report r on r.id = t.report_id
+                where t.user_id = ? order by t.created_at, t.id
                 """)
-                .params(userId, limit)
-                .query((rs, row) -> new HistoryItem(rs.getObject("report_id", UUID.class), rs.getString("outcome"),
-                        rs.getDouble("amount"), rs.getTimestamp("created_at").toInstant()))
+                .param(userId)
+                .query((rs, row) -> new Event(rs.getObject("report_id", UUID.class), rs.getString("outcome"),
+                        rs.getDouble("amount"), rs.getTimestamp("at").toInstant(), rs.getString("type"),
+                        rs.getString("station_id")))
                 .list();
+        List<HistoryItem> items = new ArrayList<>();
+        Profile profile = new Profile(0, 0, clock.instant());
+        for (Event event : events) {
+            Profile then = decayed(profile, event.at());
+            boolean correct = event.outcome().equals("CORRECT");
+            profile = new Profile(then.correct() + (correct ? event.amount() : 0),
+                    then.wrong() + (correct ? 0 : event.amount()), event.at());
+            items.add(new HistoryItem(event.reportId(), event.outcome(), event.amount(), event.at(), score(then),
+                    score(profile), event.type(), event.stationId()));
+        }
+        return items.reversed().stream().limit(limit).toList();
+    }
+
+    private int score(Profile profile) {
+        return new Trust(model.weight(profile.correct(), profile.wrong()), false, false).score();
     }
 
     private long creditedSince(UUID userId, Instant since) {

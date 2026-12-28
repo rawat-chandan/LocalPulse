@@ -117,6 +117,10 @@ public class Report {
         return expiresAt.isAfter(now) && status != ReportStatus.REJECTED && status != ReportStatus.CLEARED;
     }
 
+    UUID getAuthorId() {
+        return authorId;
+    }
+
     public UUID getId() {
         return id;
     }

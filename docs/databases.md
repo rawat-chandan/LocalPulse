@@ -41,7 +41,7 @@ erDiagram
 
 | Table | One row is | Worth knowing |
 | --- | --- | --- |
-| `app_user` | A person | Holds a hash of the phone, never the number. `nickname` is empty unless they joined the leaderboard |
+| `app_user` | A person | Holds a hash of the phone, never the number. `nickname` is empty unless they joined the leaderboard. Others also see it on the card behind their reports |
 | `trust_profile` | Someone's current trust | How often right and wrong, with old history fading |
 | `trust_event` | One change of trust | Only added, never edited, so every score can be explained |
 

@@ -11,6 +11,7 @@ const PATHS = {
   other: <path d="M5 5h14v10h-7l-4 4v-4H5zM9 10h.1M12 10h.1M15 10h.1" />,
   pulse: <path d="M2 12h4l3-7 5 14 3-7h5" />,
   train: <><rect x="6" y="3.5" width="12" height="13" rx="3" /><path d="M6 10.5h12M9 13.8h.1M15 13.8h.1M9 16.5 7 20.5M15 16.5l2 4" /></>,
+  person: <><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5c.6-4 3.6-6 7.5-6s6.9 2 7.5 6" /></>,
   shield: <><path d="M12 3.5 19 6v5.5c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6z" /><path d="m9 12 2.2 2.2L15.2 10" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
   near: <><circle cx="12" cy="12" r="6" /><path d="M12 2.5V6M12 18v3.5M2.5 12H6M18 12h3.5" /></>,

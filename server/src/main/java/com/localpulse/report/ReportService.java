@@ -240,6 +240,30 @@ public class ReportService {
                 .toList();
     }
 
+    /** Who wrote a report that everybody can see now. Empty for closed ones, so nobody's past can be looked up. */
+    @Transactional(readOnly = true)
+    public Optional<UUID> author(UUID reportId) {
+        return reports.findById(reportId)
+                .filter(report -> report.live(clock.instant()))
+                .filter(report -> evidence.findByReportId(reportId).stream()
+                        .anyMatch(item -> item.counts() && item.getStance() == Stance.CONFIRM))
+                .map(Report::getAuthorId);
+    }
+
+    /** What this person reported, closed reports included, the latest first. */
+    @Transactional(readOnly = true)
+    public List<ReportView> by(UUID userId) {
+        Instant now = clock.instant();
+        List<Report> own = reports.findTop20ByAuthorIdOrderByCreatedAtDesc(userId);
+        Map<UUID, List<Evidence>> byReport = evidence.findByReportIdIn(own.stream().map(Report::getId).toList())
+                .stream().collect(Collectors.groupingBy(Evidence::getReportId));
+        Map<UUID, ReportView.Train> trains = trains(own);
+        return own.stream()
+                .map(report -> ReportView.of(report, byReport.getOrDefault(report.getId(), List.of()), userId, now,
+                        trains.get(report.getId())))
+                .toList();
+    }
+
     /** Shows how the current result came about. Counts and weights only, never who said what. */
     @Transactional(readOnly = true)
     public Explanation explain(UUID reportId) {

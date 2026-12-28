@@ -22,7 +22,7 @@ class MeController {
         this.trust = trust;
     }
 
-    record Me(UUID id, String handle, boolean moderator, int trustScore, boolean established,
+    record Me(UUID id, String handle, String nickname, boolean moderator, int trustScore, boolean established,
             List<TrustService.HistoryItem> history) {
     }
 
@@ -30,7 +30,7 @@ class MeController {
     Me me(@AuthenticationPrincipal Jwt jwt) {
         AppUser user = accounts.get(UUID.fromString(jwt.getSubject()));
         Trust score = trust.of(user.getId(), user.getRole());
-        return new Me(user.getId(), user.getHandle(), score.moderator(), score.score(), score.established(),
+        return new Me(user.getId(), user.getHandle(), user.getNickname(), score.moderator(), score.score(), score.established(),
                 trust.history(user.getId(), 20));
     }
 }

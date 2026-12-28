@@ -38,7 +38,8 @@ class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/api/auth/**").permitAll()
-                        .requestMatchers("/api/me/**", "/api/sos", "/api/lost/*/chats").authenticated()
+                        .requestMatchers("/api/me/**", "/api/sos", "/api/lost/*/chats",
+                                "/api/reports/*/reporter").authenticated()
                         .requestMatchers(HttpMethod.GET, "/**").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(server -> server.jwt(Customizer.withDefaults()))

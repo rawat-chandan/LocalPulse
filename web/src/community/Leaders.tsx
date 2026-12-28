@@ -43,7 +43,7 @@ export function Leaders({ signedIn, revision, act }: Props) {
         <p className="meta">You are listed as {board.nickname}. <button className="link" onClick={leave}>Leave the leaderboard</button></p>
       ) : (
         <form className="join" onSubmit={join}>
-          <label htmlFor="nickname">Want to be on it? Pick a name others will see.</label>
+          <label htmlFor="nickname">Want to be on it? Pick a name. Others also see it on your reports.</label>
           <input id="nickname" required minLength={3} maxLength={20} autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />
           <button className="primary">Join</button>
         </form>
