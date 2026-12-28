@@ -3,12 +3,12 @@ package com.localpulse.ac;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 
 import com.localpulse.delay.TrainStatusService;
 import com.localpulse.network.NetworkService;
+import com.localpulse.network.ServiceDay;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -56,7 +56,7 @@ public class AcTrainService {
 
     public List<AcTrain> next(String lineId, String stationId) {
         network.requireOnLine(lineId, stationId);
-        int now = LocalTime.now(clock).toSecondOfDay() / 60;
+        int now = ServiceDay.now(clock).minute();
         List<Due> trains = jdbc.sql("""
                 select v.id as service_id, v.direction, d.name as destination, v.fast, t.minute
                 from service v

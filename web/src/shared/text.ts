@@ -52,18 +52,25 @@ export function clock(minute: number) {
   return `${hour % 12 || 12}:${String(minute % 60).padStart(2, '0')} ${hour < 12 ? 'am' : 'pm'}`;
 }
 
-/** Minutes since midnight in Mumbai, whatever time zone the phone is in. */
+/** The timetable's day ends at three at night, so the 12:40 am train is the last one of the evening before. */
+const DAY_ENDS_MIN = 180;
+
+/** Minutes of the timetable's day in Mumbai, whatever time zone the phone is in. 12:40 am is 1480. */
 export function mumbaiMinute() {
   const [hour, minute] = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   }).format(new Date()).split(':').map(Number);
-  return hour * 60 + minute;
+  const now = hour * 60 + minute;
+  return now < DAY_ENDS_MIN ? now + 1440 : now;
 }
 
 /** Today in Mumbai as yyyy-mm-dd, moved back by some days. */
 export function mumbaiDay(daysAgo = 0) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(Date.now() - daysAgo * 86_400_000);
 }
+
+/** The timetable's day as yyyy-mm-dd. */
+export const serviceDay = () => mumbaiDay(mumbaiMinute() >= 1440 ? 1 : 0);
 
 export function ago(iso: string) {
   const minutes = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));

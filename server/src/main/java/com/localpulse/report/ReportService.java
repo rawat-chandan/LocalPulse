@@ -24,15 +24,16 @@ import com.localpulse.common.Stance;
 import com.localpulse.crowd.SightingService;
 import com.localpulse.crowd.TrainSeen;
 import com.localpulse.integrity.BurstDetector;
-import com.localpulse.integrity.ConsensusEngine;
 import com.localpulse.integrity.ConsensusEngine.Verdict;
 import com.localpulse.integrity.ConsensusEngine.Vote;
+import com.localpulse.integrity.ConsensusEngine;
 import com.localpulse.integrity.IntegrityProperties;
 import com.localpulse.integrity.LocationCheck;
 import com.localpulse.integrity.Position;
 import com.localpulse.integrity.ScheduleCheck;
 import com.localpulse.live.LiveEvent;
 import com.localpulse.network.NetworkService;
+import com.localpulse.network.ServiceDay;
 import com.localpulse.trust.TrustService;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -132,7 +133,7 @@ public class ReportService {
     }
 
     private ScheduleCheck.Result schedule(NewReport input, Instant madeAt) {
-        int minute = madeAt.atZone(clock.getZone()).toLocalTime().toSecondOfDay() / 60;
+        int minute = ServiceDay.at(madeAt, clock.getZone()).minute();
         return scheduleCheck.check(input.type(), input.lineId(), input.stationId(), input.serviceId(), minute);
     }
 

@@ -4,8 +4,6 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +17,7 @@ import com.localpulse.integrity.LocationCheck;
 import com.localpulse.integrity.Position;
 import com.localpulse.live.LiveEvent;
 import com.localpulse.network.NetworkService;
+import com.localpulse.network.ServiceDay;
 import com.localpulse.trust.LevelMeter;
 import com.localpulse.trust.Trust;
 import com.localpulse.trust.TrustService;
@@ -73,7 +72,8 @@ public class CrowdService {
         requireInSight(userId, train, input);
         int due = network.dueMinute(train.id(), input.stationId())
                 .orElseThrow(() -> ApiException.badRequest("That train does not stop at this station."));
-        int late = LocalTime.now(clock).toSecondOfDay() / 60 - due;
+        ServiceDay today = ServiceDay.now(clock);
+        int late = today.minute() - due;
         if (late < -10 || late > 90) {
             throw ApiException.badRequest("That train is not at this station now.");
         }
@@ -89,7 +89,7 @@ public class CrowdService {
                      created_at)
                 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """)
-                .params(UUID.randomUUID(), userId, train.id(), LocalDate.now(clock), input.stationId(), input.coach(),
+                .params(UUID.randomUUID(), userId, train.id(), today.date(), input.stationId(), input.coach(),
                         input.inCoach(), input.level(), score.weight(), score.established(), Timestamp.from(clock.instant()))
                 .update();
         events.publishEvent(new TrainSeen(train.id(), input.stationId()));
@@ -130,7 +130,7 @@ public class CrowdService {
                 where service_id = ? and service_date = ? and created_at > ?
                 order by user_id, coach, created_at desc
                 """)
-                .params(serviceId, LocalDate.now(clock), Timestamp.from(now.minus(LevelMeter.WINDOW)))
+                .params(serviceId, ServiceDay.now(clock).date(), Timestamp.from(now.minus(LevelMeter.WINDOW)))
                 .query((rs, row) -> new Reading(rs.getInt("coach"), new LevelMeter.Reading(rs.getInt("level"),
                         rs.getDouble("weight"), rs.getBoolean("established"),
                         Duration.between(rs.getTimestamp("created_at").toInstant(), now))))

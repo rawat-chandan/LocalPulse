@@ -1,7 +1,6 @@
 package com.localpulse.journey;
 
 import java.time.Clock;
-import java.time.LocalTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +11,7 @@ import com.localpulse.common.ApiException;
 import com.localpulse.delay.DelayService;
 import com.localpulse.delay.TrainStatusService;
 import com.localpulse.network.NetworkService;
+import com.localpulse.network.ServiceDay;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -69,7 +69,7 @@ public class JourneyService {
         if (from.equals(to)) {
             throw ApiException.badRequest("Pick another station to go to.");
         }
-        int now = LocalTime.now(clock).toSecondOfDay() / 60;
+        int now = ServiceDay.now(clock).minute();
         List<Trip> trips = jdbc.sql("""
                 select v.id as service_id, d.name as destination, v.fast, a.minute as leaves, b.minute as arrives
                 from service v
