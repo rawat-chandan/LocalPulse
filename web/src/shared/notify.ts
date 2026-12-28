@@ -11,7 +11,18 @@ export async function notify(title: string, body: string, tag: string) {
   }
 }
 
-/** Call on a tap. Browsers ignore the question at any other time. */
-export function askToNotify() {
-  if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission();
+export type NotifyAnswer = 'ALLOWED' | 'BLOCKED' | 'NOT_SUPPORTED';
+
+/** What the person said earlier, or null when they have not been asked. */
+export function notifyAnswer(): NotifyAnswer | null {
+  if (!('Notification' in window)) return 'NOT_SUPPORTED';
+  if (Notification.permission === 'default') return null;
+  return Notification.permission === 'granted' ? 'ALLOWED' : 'BLOCKED';
+}
+
+/** Call on a tap. Browsers ignore the question at any other time. Closing the question counts as a no. */
+export async function askToNotify(): Promise<NotifyAnswer> {
+  const known = notifyAnswer();
+  if (known) return known;
+  return (await Notification.requestPermission()) === 'granted' ? 'ALLOWED' : 'BLOCKED';
 }

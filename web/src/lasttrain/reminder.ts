@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { askToNotify, notify } from '../shared/notify';
+import { notify } from '../shared/notify';
 import { clock, mumbaiDay, mumbaiMinute } from '../shared/text';
 
 export const WARN_BEFORE_MIN = 20;
@@ -47,7 +47,6 @@ export function useLastTrain() {
     localStorage.removeItem(CLOSED);
     localStorage.removeItem(NOTIFIED);
     setReminder(next);
-    if (next) askToNotify();
   }, []);
 
   const dismiss = useCallback(() => {
