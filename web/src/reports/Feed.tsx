@@ -11,9 +11,35 @@ type Props = {
   stationName: string;
   onReport: () => void;
   onVote: (id: string, stance: Stance) => Promise<void>;
+  onEdit: (report: Report) => void;
+  onDelete: (id: string) => Promise<void>;
 };
 
-function Card({ report, place, onVote }: { report: Report; place: string; onVote: Props['onVote'] }) {
+/** Nobody confirms their own report, so its author gets these instead of the answers. */
+function OwnActions({ report, onEdit, onDelete }: { report: Report } & Pick<Props, 'onEdit' | 'onDelete'>) {
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!report.own?.canDelete) return <p className="meta">Your report. Others confirmed it, so it stays.</p>;
+  if (sure) {
+    return (
+      <div className="votes">
+        <button disabled={busy} className="danger" onClick={async () => { setBusy(true); await onDelete(report.id); setBusy(false); }}>Yes, delete it</button>
+        <button disabled={busy} onClick={() => setSure(false)}>Keep it</button>
+      </div>
+    );
+  }
+  return (
+    <>
+      <p className="meta">Your report. {report.confirmations + report.denials > (report.mine?.counted ? 1 : 0) ? 'Others have answered it.' : 'Waiting for others to confirm it.'}</p>
+      <div className="votes">
+        {report.own.canEdit && <button onClick={() => onEdit(report)}>Edit</button>}
+        <button onClick={() => setSure(true)}>Delete</button>
+      </div>
+    </>
+  );
+}
+
+function Card({ report, place, onVote, onEdit, onDelete }: { report: Report; place: string } & Pick<Props, 'onVote' | 'onEdit' | 'onDelete'>) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const vote = async (stance: Stance) => {
@@ -42,20 +68,20 @@ function Card({ report, place, onVote }: { report: Report; place: string; onVote
         <span className="why-link">{open ? 'Hide' : 'Why?'}</span>
       </button>
       {open && <Why report={report} />}
-      <div className="votes">
+      {report.own ? <OwnActions report={report} onEdit={onEdit} onDelete={onDelete} /> : <div className="votes">
         <button disabled={busy} className="yes" aria-pressed={report.mine?.stance === 'CONFIRM'} onClick={() => vote('CONFIRM')}>
           <Icon name="yes" /> I see it too <span>{report.confirmations}</span>
         </button>
         <button disabled={busy} className="no" aria-pressed={report.mine?.stance === 'DENY'} onClick={() => vote('DENY')}>
           <Icon name="no" /> {report.status === 'VERIFIED' ? 'It is over' : 'Not true'} <span>{report.denials}</span>
         </button>
-      </div>
+      </div>}
       {report.mine && !report.mine.counted && <p className="warning">{NOT_COUNTED[report.mine.locationCheck]}{report.confirmations === 0 && report.mine.stance === 'CONFIRM' && ' Only you can see it for now.'}</p>}
     </li>
   );
 }
 
-export function Feed({ reports, stations, stationName, onReport, onVote }: Props) {
+export function Feed({ reports, stations, stationName, onReport, onVote, onEdit, onDelete }: Props) {
   const offline = useSavedAt() !== null;
   if (reports === null) return <p className="empty">{offline ? 'No saved updates for this station. They load when the network is back.' : 'Loading reports'}</p>;
   if (reports.length === 0) {
@@ -71,7 +97,7 @@ export function Feed({ reports, stations, stationName, onReport, onVote }: Props
   const nameOf = (id: string) => stations.find((station) => station.id === id)?.name ?? id;
   return (
     <ul className="feed">
-      {reports.map((report) => <Card key={report.id} report={report} place={nameOf(report.stationId)} onVote={onVote} />)}
+      {reports.map((report) => <Card key={report.id} report={report} place={nameOf(report.stationId)} onVote={onVote} onEdit={onEdit} onDelete={onDelete} />)}
     </ul>
   );
 }

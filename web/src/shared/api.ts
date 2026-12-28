@@ -34,6 +34,8 @@ export type Report = {
   createdAt: string;
   mine: { stance: Stance; counted: boolean; locationCheck: LocationResult } | null;
   train: { destination: string; due: number } | null;
+  /** Set on your own reports only. */
+  own: { canEdit: boolean; canDelete: boolean } | null;
 };
 export type Side = {
   trusted: number;
@@ -238,6 +240,8 @@ export const api = {
   why: (id: string) => call<Explanation>(`/api/reports/${id}/why`),
   draft: (text: string) => call<SpokenReport>('/api/reports/draft', { text }),
   submit: (body: object) => call<Report>('/api/reports', body),
+  editReport: (id: string, body: object) => call<Report>(`/api/reports/${id}/edit`, body),
+  deleteReport: (id: string) => call<void>(`/api/reports/${id}/delete`, {}),
   vote: (id: string, stance: Stance, position: Position | null) =>
     call<Report>(`/api/reports/${id}/votes`, { stance, position }),
   crowd: (train: string) => call<TrainCrowd>(`/api/trains/${train}/crowd`),

@@ -47,6 +47,7 @@ export function App() {
   const [water, setWater] = useState<LineWater>(DRY);
   const [me, setMe] = useState<Me | null>(null);
   const [dialog, setDialog] = useState<'sign-in' | 'report' | 'sos' | null>(null);
+  const [editing, setEditing] = useState<Report | null>(null);
   const [alerts, setAlerts] = useState<SosAlert[]>([]);
   const [message, setMessage] = useState('');
   const [waking, setWaking] = useState(false);
@@ -294,6 +295,11 @@ export function App() {
                 const result = await api.vote(id, stance, await position());
                 return result.mine?.counted ? 'Thanks. Your answer counts.' : notCounted(result);
               })}
+              onEdit={setEditing}
+              onDelete={(id) => act(async () => {
+                await api.deleteReport(id);
+                return 'Your report is deleted.';
+              })}
             />
           )}
           {tab === 'trains' && station && (
@@ -410,6 +416,20 @@ export function App() {
             }
             setDialog(null);
             return result.mine?.counted ? 'Report sent. Others can now confirm it.' : notCounted(result);
+          })}
+        />
+      )}
+      {editing && station && (
+        <ReportForm
+          editing={editing}
+          station={line?.stations.find((item) => item.id === editing.stationId) ?? station}
+          departures={editing.stationId === stationId ? departures : []}
+          onStation={() => false}
+          onClose={() => setEditing(null)}
+          onSubmit={(body) => act(async () => {
+            await api.editReport(editing.id, body);
+            setEditing(null);
+            return 'Your report is changed.';
           })}
         />
       )}

@@ -1,5 +1,6 @@
 package com.localpulse.report;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -16,8 +17,11 @@ import jakarta.persistence.Id;
 @Entity
 public class Report {
 
+    private static final Duration EDIT_WINDOW = Duration.ofMinutes(15);
+
     @Id
     private UUID id;
+    private UUID authorId;
     @Enumerated(EnumType.STRING)
     private ReportType type;
     private String lineId;
@@ -44,21 +48,36 @@ public class Report {
     protected Report() {
     }
 
-    Report(NewReport input, String claimKey, ScheduleCheck.Result scheduleCheck, Instant now) {
+    Report(UUID authorId, NewReport input, String claimKey, ScheduleCheck.Result scheduleCheck, Instant now) {
         this.id = UUID.randomUUID();
+        this.authorId = authorId;
         this.type = input.type();
         this.lineId = input.lineId();
         this.stationId = input.stationId();
+        this.status = ReportStatus.UNVERIFIED;
+        say(input, claimKey, scheduleCheck);
+        this.createdAt = now;
+        this.expiresAt = now.plus(input.type().lifetime());
+    }
+
+    /** Sets what the report claims, at first and after an edit. */
+    void say(NewReport input, String claimKey, ScheduleCheck.Result scheduleCheck) {
         this.serviceId = input.serviceId();
         this.platform = input.platform();
         this.delayMinutes = input.delayMinutes();
         this.note = input.note() == null || input.note().isBlank() ? null : input.note().strip();
         this.waterLevel = input.waterLevel();
         this.claimKey = claimKey;
-        this.status = ReportStatus.UNVERIFIED;
         this.scheduleCheck = scheduleCheck;
-        this.createdAt = now;
-        this.expiresAt = now.plus(input.type().lifetime());
+    }
+
+    boolean by(UUID userId) {
+        return authorId != null && authorId.equals(userId);
+    }
+
+    /** The author took it back, but others still say the same. */
+    void disown() {
+        authorId = null;
     }
 
     void applyTally(ConsensusEngine.Tally tally, Instant now) {
@@ -84,6 +103,14 @@ public class Report {
         // A flag stays on, otherwise a burst could wait out the window and count after all.
         confirmBurst |= confirm;
         denyBurst |= deny;
+    }
+
+    /**
+     * Only for a few minutes: the author was checked to be at the station when they wrote it, and that must not become
+     * a pass to claim something else later from home.
+     */
+    boolean editable(Instant now) {
+        return !status.settled() && now.isBefore(createdAt.plus(EDIT_WINDOW));
     }
 
     boolean live(Instant now) {

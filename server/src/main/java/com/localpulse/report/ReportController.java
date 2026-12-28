@@ -53,6 +53,16 @@ class ReportController {
         return reports.vote(userId(jwt), id, body.stance(), body.position());
     }
 
+    @PostMapping("/{id}/edit")
+    ReportView edit(@PathVariable UUID id, @Valid @RequestBody ReportEdit body, @AuthenticationPrincipal Jwt jwt) {
+        return reports.edit(userId(jwt), id, body);
+    }
+
+    @PostMapping("/{id}/delete")
+    void delete(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        reports.delete(userId(jwt), id);
+    }
+
     private static UUID userId(Jwt jwt) {
         return UUID.fromString(jwt.getSubject());
     }
