@@ -10,10 +10,11 @@
   --good: light-dark(#1b7a43, #5fc88a);
   --bad: light-dark(#b3261e, #ff8a80);
   --water: light-dark(#1769c2, #6db3f8);
-  --l1: light-dark(#7cc59a, #2f7d52);
-  --l2: light-dark(#e9d36b, #8a7618);
-  --l3: light-dark(#eda15a, #a85a16);
-  --l4: light-dark(#e0705f, #a83a2c);
+  /* Signal colours, the same by day and night. Black text on the first three, white on red. */
+  --l1: #2bb673;
+  --l2: #ffd60a;
+  --l3: #ff8c1a;
+  --l4: #c9182b;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 Mukta, system-ui, sans-serif; }
@@ -30,6 +31,8 @@ select, input:not([type='checkbox']), textarea {
   width: 100%; min-height: 44px; padding: 8px 10px; background: var(--card);
   border: 1px solid var(--border); border-radius: 6px;
 }
+
+::placeholder { color: var(--muted); opacity: 0.8; }
 
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .icon { width: 1.35em; height: 1.35em; flex: none; vertical-align: -0.3em; }
@@ -71,6 +74,11 @@ select, input:not([type='checkbox']), textarea {
 .map li button::before { content: ''; position: absolute; top: 19px; left: 0; right: 0; height: 6px; background: var(--line); }
 .map li:first-child button::before { left: 50%; }
 .map li:last-child button::before { right: 50%; }
+/* A second branch: the line stops at the end of the first one and starts again. */
+.map li.end button::before { right: 50%; }
+.map li.fork { margin-left: 36px; }
+.map li.fork button::before { left: -14px; }
+.map li.fork small { position: absolute; top: 0; left: -14px; white-space: nowrap; font-size: 0.72rem; font-weight: 600; }
 .map .wet button::before { background: repeating-linear-gradient(90deg, var(--water) 0 8px, transparent 8px 13px); }
 .map i { position: relative; width: 20px; height: 20px; border-radius: 50%; background: var(--card); border: 4px solid var(--line); }
 .map .reported i { background: var(--sign); }
@@ -117,6 +125,7 @@ main { margin-top: 12px; }
 .why li b { font-variant-numeric: tabular-nums; }
 .votes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .votes button, .levels button, .chips button { background: none; border: 1px solid var(--border); border-radius: 8px; }
+.votes .danger { background: #b3261e; border-color: transparent; color: #fff; font-weight: 600; }
 .votes span { color: var(--muted); margin-left: 2px; }
 .votes button[aria-pressed='true'] { color: #fff; font-weight: 600; border-color: transparent; }
 .votes button[aria-pressed='true'] span { color: inherit; }
@@ -135,16 +144,23 @@ main { margin-top: 12px; }
 .coach:last-child { border-top-right-radius: 16px; }
 .coach.best { border: 2px solid var(--good); }
 .coach[aria-pressed='true'] { outline: 3px solid var(--text); outline-offset: 0; z-index: 1; }
-.coach .fill { position: absolute; inset: auto 0 0; transition: height 0.5s; }
+.coach .fill { position: absolute; inset: 0; transition: background 0.5s; }
 .coach b, .coach small { position: relative; }
 .coach small { font-size: 0.75rem; writing-mode: vertical-rl; }
-.coach.unsure .fill { opacity: 0.35; }
+.coach:has(.fill.on) { color: var(--ink); }
+.coach.level-4:not(.unsure) { color: #fff; }
+/* Only new accounts said so: striped, so it is not taken for a sure answer. */
+.coach.unsure .fill { mask: repeating-linear-gradient(135deg, #000 0 4px, #0005 4px 9px); }
+.coach.unsure.level-4 { color: var(--text); }
 .level-1 .fill, i.level-1 { background: var(--l1); }
 .level-2 .fill, i.level-2 { background: var(--l2); }
 .level-3 .fill, i.level-3 { background: var(--l3); }
 .level-4 .fill, i.level-4 { background: var(--l4); }
-.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0; font-size: 0.85rem; }
-.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; }
+.rake.crowd .coach { height: 76px; font-size: 1.1rem; }
+.pointer { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; height: 22px; text-align: center; color: var(--good); font-size: 1.2rem; line-height: 1; }
+.legend { margin: 10px 0; }
+.legend li { display: grid; grid-template-columns: 20px 8.5em 1fr; gap: 10px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--border); }
+.legend i { width: 20px; height: 20px; border-radius: 4px; border: 1px solid var(--border); }
 .reading { display: grid; gap: 8px; margin: 12px 0; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
 .levels { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
@@ -293,10 +309,13 @@ legend { padding: 0; margin-bottom: 4px; }
 .chips.two { grid-template-columns: 1fr 1fr; }
 .panel { display: grid; gap: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
 .panel h2 { margin: 0; font-size: 1.2rem; }
-.panel .ends { display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--muted); }
+.ends { display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--muted); }
 .rake.small .coach { height: 38px; justify-content: center; }
 .rake .here { background: var(--sign); color: var(--ink); border-color: var(--ink); }
 .spots li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+.spots.least li { display: grid; gap: 2px; }
+.spots.least span { text-align: left; }
+.spots.least span b { color: var(--text); }
 .spots span { color: var(--muted); text-align: right; }
 .wait { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 8px; border-left: 8px solid var(--border); background: var(--bg); }
 .wait strong { font-size: 1.3rem; }

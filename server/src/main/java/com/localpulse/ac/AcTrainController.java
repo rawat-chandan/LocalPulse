@@ -17,7 +17,8 @@ class AcTrainController {
     }
 
     @GetMapping("/api/stations/{stationId}/ac-trains")
-    List<AcTrainService.AcTrain> next(@PathVariable String stationId, @RequestParam String line) {
-        return trains.next(line, stationId);
+    List<AcTrainService.AcTrain> next(@PathVariable String stationId, @RequestParam String line,
+            @RequestParam(required = false) String to) {
+        return trains.next(line, stationId, to);
     }
 }

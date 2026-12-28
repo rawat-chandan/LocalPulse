@@ -20,6 +20,7 @@ import com.localpulse.integrity.Position;
 import com.localpulse.integrity.ScheduleCheck;
 import com.localpulse.report.Explanation;
 import com.localpulse.report.NewReport;
+import com.localpulse.report.ReportEdit;
 import com.localpulse.report.ReportService;
 import com.localpulse.report.ReportStatus;
 import com.localpulse.report.ReportView;
@@ -141,11 +142,68 @@ class ReportFlowTest extends IntegrationTest {
 
     @Test
     void answerFromTheStationIsNotReplacedFromAfar() {
-        UUID user = trustedUser();
-        ReportView report = platformIssue(user, 6, at("dadar"));
+        ReportView report = platformIssue(newUser(), 6, at("dadar"));
+        UUID user = newUser();
+        reports.vote(user, report.id(), Stance.CONFIRM, at("dadar"));
         assertThatThrownBy(() -> reports.vote(user, report.id(), Stance.DENY, null))
                 .isInstanceOf(ResponseStatusException.class);
+        assertThat(feed()).singleElement().satisfies(view -> assertThat(view.confirmations()).isEqualTo(2));
+    }
+
+    @Test
+    void authorsEditOrDeleteInsteadOfVoting() {
+        UUID author = trustedUser();
+        ReportView report = platformIssue(author, 6, at("dadar"));
+        assertThat(report.own()).isEqualTo(new ReportView.Own(true, true));
+        assertThatThrownBy(() -> reports.vote(author, report.id(), Stance.DENY, at("dadar")))
+                .hasMessageContaining("your own report");
+        assertThatThrownBy(() -> reports.edit(trustedUser(), report.id(), new ReportEdit(null, 2, null, null, null)))
+                .hasMessageContaining("no such report");
+        assertThatThrownBy(() -> reports.delete(trustedUser(), report.id())).hasMessageContaining("no such report");
+
+        ReportView edited = reports.edit(author, report.id(), new ReportEdit(null, 2, null, "Near the stairs", null));
+        assertThat(edited.platform()).isEqualTo(2);
+        assertThat(edited.confirmations()).isEqualTo(1);
+        assertThat(platformIssue(newUser(), 6, at("dadar")).id()).as("the old claim is free again").isNotEqualTo(report.id());
+        assertThatThrownBy(() -> reports.edit(author, report.id(), new ReportEdit(null, 6, null, null, null)))
+                .hasMessageContaining("already");
+
+        reports.delete(author, report.id());
+        assertThat(feed()).noneMatch(view -> view.id().equals(report.id()));
+    }
+
+    @Test
+    void anAnsweredReportCannotBeChangedIntoAnother() {
+        UUID author = newUser();
+        ReportView report = platformIssue(author, 6, at("dadar"));
+        reports.vote(newUser(), report.id(), Stance.CONFIRM, at("dadar"));
+        assertThat(reports.feed("western", "dadar", author).getFirst().own()).isEqualTo(new ReportView.Own(false, true));
+        assertThatThrownBy(() -> reports.edit(author, report.id(), new ReportEdit(null, 2, null, null, null)))
+                .hasMessageContaining("Others have answered");
+        reports.delete(author, report.id());
         assertThat(feed()).singleElement().satisfies(view -> assertThat(view.confirmations()).isEqualTo(1));
+    }
+
+    @Test
+    void editingStopsAfterAWhileAndDeletingWhenConfirmed() {
+        UUID author = trustedUser();
+        ReportView report = platformIssue(author, 6, at("dadar"));
+        clock.advance(Duration.ofMinutes(16));
+        assertThatThrownBy(() -> reports.edit(author, report.id(), new ReportEdit(null, 2, null, null, null)))
+                .hasMessageContaining("too late");
+        assertThat(reports.vote(trustedUser(), report.id(), Stance.CONFIRM, at("dadar")).status())
+                .isEqualTo(ReportStatus.VERIFIED);
+        assertThatThrownBy(() -> reports.delete(author, report.id())).hasMessageContaining("stays");
+    }
+
+    @Test
+    void takingBackADeniedReportClosesItWithoutAPenalty() {
+        UUID author = newUser();
+        ReportView report = platformIssue(author, 6, at("dadar"));
+        reports.vote(trustedUser(), report.id(), Stance.DENY, at("dadar"));
+        reports.delete(author, report.id());
+        assertThat(feed()).isEmpty();
+        assertThat(trust.history(author, 5)).isEmpty();
     }
 
     @Test
@@ -158,6 +216,23 @@ class ReportFlowTest extends IntegrationTest {
                 .isEqualTo(LocationCheck.Result.IMPOSSIBLE_TRAVEL);
         clock.advance(Duration.ofMinutes(90));
         assertThat(reports.submit(user, away).mine().counted()).isTrue();
+    }
+
+    @Test
+    void onlyTheOwnCoachAndItsNeighboursCanBeReported() {
+        String train = trainDue(0);
+        UUID user = trustedUser();
+        for (int coach = 4; coach <= 6; coach++) {
+            crowd.add(user, new NewReading(train, "dadar", coach, 2, at("dadar"), 5));
+        }
+        assertThatThrownBy(() -> crowd.add(user, new NewReading(train, "dadar", 7, 2, at("dadar"), 5)))
+                .hasMessageContaining("your own coach");
+        assertThatThrownBy(() -> crowd.add(user, new NewReading(train, "dadar", 9, 2, at("dadar"), 9)))
+                .hasMessageContaining("in coach 5");
+        clock.advance(Duration.ofMinutes(11));
+        crowd.add(user, new NewReading(train, "dadar", 9, 2, at("dadar"), 9));
+        assertThatThrownBy(() -> crowd.add(trustedUser(), new NewReading(train, "dadar", 12, 2, at("dadar"), 13)))
+                .hasMessageContaining("12 coaches");
     }
 
     @Test
@@ -259,7 +334,7 @@ class ReportFlowTest extends IntegrationTest {
 
         UUID regular = trustedUser();
         crowd.add(regular, new NewReading(train, "dadar", 5, 4, at("dadar")));
-        crowd.add(regular, new NewReading(train, "dadar", 6, 2, at("dadar")));
+        crowd.add(regular, new NewReading(train, "dadar", 6, 2, at("dadar"), 5));
         CrowdService.TrainCrowd result = crowd.crowd(train);
         assertThat(result.coaches().get(4).level()).isGreaterThan(3);
         assertThat(result.emptiest()).isEqualTo(6);

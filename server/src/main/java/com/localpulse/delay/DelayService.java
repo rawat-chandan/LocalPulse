@@ -3,15 +3,14 @@ package com.localpulse.delay;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import com.localpulse.network.NetworkService;
 import com.localpulse.network.NetworkService.Departure;
+import com.localpulse.network.NetworkService;
+import com.localpulse.network.ServiceDay;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -107,13 +106,13 @@ public class DelayService {
         if (properties.url() == null || properties.url().isBlank() || now.isBefore(leaveAloneUntil)) {
             return Forecasts.NONE;
         }
-        int minute = LocalTime.now(clock).toSecondOfDay() / 60;
-        List<Departure> trains = network.departures(lineId, stationId, minute - 20, NetworkService.NEXT_TRAINS);
+        ServiceDay today = ServiceDay.now(clock);
+        List<Departure> trains = network.departures(lineId, stationId, today.minute() - 20, NetworkService.NEXT_TRAINS);
         if (trains.isEmpty()) {
             return Forecasts.NONE;
         }
         double km = network.km(lineId, stationId);
-        int weekday = LocalDate.now(clock).getDayOfWeek().getValue() - 1;
+        int weekday = today.date().getDayOfWeek().getValue() - 1;
         Reports reports = jdbc.sql("select weight, minutes from delay_reports_before(?, ?)")
                 .params(lineId, java.sql.Timestamp.from(now)).query(Reports.class).single();
         Water water = jdbc.sql("select level, distance_km from water_before(?, ?, ?)")

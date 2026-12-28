@@ -4,7 +4,6 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.IntStream;
@@ -21,6 +20,7 @@ import com.localpulse.integrity.Position;
 import com.localpulse.lost.LostService;
 import com.localpulse.lost.NewItem;
 import com.localpulse.network.NetworkService;
+import com.localpulse.network.ServiceDay;
 import com.localpulse.network.Station;
 import com.localpulse.queue.NewQueueReading;
 import com.localpulse.queue.QueueService;
@@ -100,7 +100,7 @@ class DemoData {
 
         dadarRegulars.subList(0, 3).forEach(user -> queue.add(user, "dadar", new NewQueueReading(3, at(dadar))));
 
-        int minute = LocalTime.now(clock).toSecondOfDay() / 60;
+        int minute = ServiceDay.now(clock).minute();
         network.departures("western", "dadar", minute, NetworkService.NEXT_TRAINS).stream()
                 .filter(NetworkService.Departure::ac).findFirst()
                 .ifPresent(train -> dadarRegulars.subList(0, 2).forEach(user -> reports.submit(user, new NewReport(
@@ -110,8 +110,10 @@ class DemoData {
                 .forEach(train -> {
                     int[] levels = {4, 3, 2, 3, 4, 4, 3, 2, 3, 2, 3, 1};
                     for (int coach = 1; coach <= levels.length; coach++) {
-                        crowd.add(dadarRegulars.get(coach % 4),
-                                new NewReading(train.serviceId(), "dadar", coach, levels[coach - 1], at(dadar)));
+                        // Four people, in coaches 2, 5, 8 and 11.
+                        int group = (coach - 1) / 3;
+                        crowd.add(dadarRegulars.get(group), new NewReading(train.serviceId(), "dadar", coach,
+                                levels[coach - 1], at(dadar), group * 3 + 2));
                     }
                 });
     }

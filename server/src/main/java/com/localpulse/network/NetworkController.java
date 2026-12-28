@@ -1,7 +1,6 @@
 package com.localpulse.network;
 
 import java.time.Clock;
-import java.time.LocalTime;
 import java.util.List;
 
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,7 +27,7 @@ class NetworkController {
     /** Starts 20 minutes back, so a train that is running late can still be picked. */
     @GetMapping("/api/stations/{stationId}/departures")
     List<NetworkService.Departure> departures(@PathVariable String stationId, @RequestParam String line) {
-        int now = LocalTime.now(clock).toSecondOfDay() / 60;
+        int now = ServiceDay.now(clock).minute();
         return network.departures(line, stationId, now - 20, NetworkService.NEXT_TRAINS);
     }
 

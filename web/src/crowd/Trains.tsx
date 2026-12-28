@@ -1,24 +1,26 @@
 import { useEffect, useState } from 'react';
-import { api, type Coach, type Departure, type Forecasts, type Station, type Suggestion, type TrainCrowd } from '../shared/api';
+import { api, type Coach, type Departure, type Forecasts, type Line, type Station, type Suggestion, type TrainCrowd } from '../shared/api';
 import { Icon } from '../shared/icons';
 import { DelayCard } from '../delay/DelayCard';
 import { AcTrains } from '../ac/AcTrains';
 import { FirstThere } from '../journey/FirstThere';
 import { CoachFinder } from './CoachFinder';
+import { sameRoute } from '../network/branches';
+import { StationOptions } from '../network/StationOptions';
 import { LEVELS, clock, mumbaiMinute } from '../shared/text';
 
 const DESTINATION = 'localpulse.destination';
 
 type Props = {
   lineId: string;
-  stations: Station[];
+  line: Line;
   stationId: string;
   departures: Departure[];
   forecasts: Forecasts | null;
   revision: number;
   picked: string | undefined;
   onPick: (serviceId: string) => void;
-  onReading: (serviceId: string, coach: number, level: number) => void;
+  onReading: (serviceId: string, coach: number, inCoach: number, level: number) => void;
 };
 
 const KIND = { GENERAL: '', LADIES: 'Ladies', FIRST: 'First' };
@@ -29,15 +31,19 @@ const describe = (coach: Coach) =>
 /** Stations are listed from the city outwards, and UP trains run towards the city. */
 function goesTo(train: Departure, stations: Station[], from: string, to: string) {
   const [here, there] = [from, to].map((id) => stations.findIndex((station) => station.id === id));
-  return there >= 0 && here !== there && (train.direction === 'UP') === (there < here);
+  return there >= 0 && here >= 0 && here !== there && sameRoute(stations[here], stations[there]) && (train.direction === 'UP') === (there < here);
 }
 
-export function Trains({ lineId, stations, stationId, departures, forecasts, revision, picked, onPick, onReading }: Props) {
+export function Trains({ lineId, line, stationId, departures, forecasts, revision, picked, onPick, onReading }: Props) {
+  const { stations } = line;
+  const here = stations.find((station) => station.id === stationId);
   const [crowd, setCrowd] = useState<TrainCrowd | null>(null);
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [saved, setSaved] = useState(() => localStorage.getItem(DESTINATION) ?? '');
   const [acOnly, setAcOnly] = useState(false);
   const [coach, setCoach] = useState<number | null>(null);
+  /** The coach this person says they are in, and on which train. */
+  const [seat, setSeat] = useState<{ serviceId: string; coach: number } | null>(null);
   const next = departures.find((train) => train.minute >= mumbaiMinute()) ?? departures.at(-1);
   const serviceId = departures.some((train) => train.serviceId === picked) ? picked : next?.serviceId;
 
@@ -50,7 +56,7 @@ export function Trains({ lineId, stations, stationId, departures, forecasts, rev
     };
   }, [serviceId, revision]);
 
-  const destination = stations.find((station) => station.id === saved && station.id !== stationId);
+  const destination = stations.find((station) => station.id === saved && station.id !== stationId && here && sameRoute(here, station));
 
   const filter = (
     <div className="chips two" role="group" aria-label="Which trains">
@@ -58,11 +64,21 @@ export function Trains({ lineId, stations, stationId, departures, forecasts, rev
       <button aria-pressed={acOnly} onClick={() => setAcOnly(true)}>AC trains only</button>
     </div>
   );
+  const picker = (
+    <label className="field">
+      Where are you going?
+      <select value={destination?.id ?? ''} onChange={(event) => { setSaved(event.target.value); localStorage.setItem(DESTINATION, event.target.value); }}>
+        <option value="">Pick a station to find your train and coach</option>
+        <StationOptions line={line} only={(station) => station.id !== stationId && here !== undefined && sameRoute(here, station)} />
+      </select>
+    </label>
+  );
   if (acOnly) {
     return (
       <>
         {filter}
-        <AcTrains lineId={lineId} stationId={stationId} revision={revision}
+        {picker}
+        <AcTrains lineId={lineId} stationId={stationId} to={destination} revision={revision}
           stationName={stations.find((station) => station.id === stationId)?.name ?? ''}
           canPick={(id) => departures.some((train) => train.serviceId === id)}
           onPick={(id) => { onPick(id); setCoach(null); setAcOnly(false); }} />
@@ -72,17 +88,13 @@ export function Trains({ lineId, stations, stationId, departures, forecasts, rev
   if (!serviceId) return <p className="empty">No more trains today in the sample timetable.</p>;
 
   const train = departures.find((item) => item.serviceId === serviceId);
+  const inCoach = seat?.serviceId === serviceId ? seat.coach : null;
+  const inSight = [inCoach! - 1, inCoach!, inCoach! + 1].filter((position) => position >= 1 && position <= (crowd?.coaches.length ?? 0));
   const selected = crowd?.coaches.find((item) => item.position === coach);
   return (
     <>
       {filter}
-      <label className="field">
-        Where are you going?
-        <select value={destination?.id ?? ''} onChange={(event) => { setSaved(event.target.value); localStorage.setItem(DESTINATION, event.target.value); }}>
-          <option value="">Pick a station to find your train and coach</option>
-          {stations.filter((station) => station.id !== stationId).map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}
-        </select>
-      </label>
+      {picker}
 
       {destination && (
         <FirstThere key={`${lineId} ${stationId} ${destination.id}`} lineId={lineId} from={stationId} to={destination.id}
@@ -111,7 +123,12 @@ export function Trains({ lineId, stations, stationId, departures, forecasts, rev
               <p>{crowd.emptiest ? 'It is the emptiest general coach right now.' : 'Tap a coach below and say how full it is.'}</p>
             </div>
           )}
-          <div className="rake">
+          <p className="hint">Each box is one coach. The colour shows how full it is.</p>
+          <p className="ends"><span>City end</span><span>Other end</span></p>
+          <div className="pointer" aria-hidden="true">
+            {(suggestion?.coach ?? crowd.emptiest) && <b style={{ gridColumn: suggestion?.coach ?? crowd.emptiest! }}>▼</b>}
+          </div>
+          <div className="rake crowd">
             {crowd.coaches.map((item) => (
               <button
                 key={item.position}
@@ -120,7 +137,7 @@ export function Trains({ lineId, stations, stationId, departures, forecasts, rev
                 aria-label={`Coach ${item.position} ${KIND[item.kind]}: ${describe(item)}`}
                 onClick={() => setCoach(item.position)}
               >
-                <span className="fill" style={{ height: `${((item.level ?? 0) / 4) * 100}%` }} />
+                <span className={item.level === null ? 'fill' : 'fill on'} />
                 <b>{item.position}</b>
                 <small>{KIND[item.kind]}</small>
               </button>
@@ -132,17 +149,43 @@ export function Trains({ lineId, stations, stationId, departures, forecasts, rev
             </div>
           )}
           <ul className="legend">
-            {LEVELS.map((name, index) => <li key={name}><i className={`level-${index + 1}`} />{name}</li>)}
+            {LEVELS.map((name, index) => {
+              const these = crowd.coaches.filter((item) => item.level !== null && Math.round(item.level) === index + 1);
+              return (
+                <li key={name}>
+                  <i className={`level-${index + 1}`} /><b>{name}</b>
+                  <span>{these.length > 0 ? `Coach ${these.map((item) => item.position).join(', ')}` : 'None'}</span>
+                </li>
+              );
+            })}
+            {crowd.coaches.some((item) => item.level === null) && (
+              <li><i /><b>No reports yet</b><span>Coach {crowd.coaches.filter((item) => item.level === null).map((item) => item.position).join(', ')}</span></li>
+            )}
           </ul>
+          {crowd.coaches.some((item) => item.level !== null && !item.reliable) && <p className="hint">Striped: only new accounts said so, so it is not sure.</p>}
           {selected ? (
             <div className="reading">
               <p><b>Coach {selected.position}{KIND[selected.kind] && `, ${KIND[selected.kind]}`}.</b> {describe(selected)}. {selected.readings} recent {selected.readings === 1 ? 'reading' : 'readings'}.</p>
-              <p>How full is it now?</p>
-              <div className="levels">
-                {LEVELS.map((name, index) => (
-                  <button key={name} onClick={() => onReading(serviceId, selected.position, index + 1)}>{name}</button>
-                ))}
-              </div>
+              {inCoach === null ? (
+                <>
+                  <button className="primary" onClick={() => setSeat({ serviceId, coach: selected.position })}>I am in coach {selected.position}</button>
+                  <p className="hint">Only people in the train can say how full it is: for their own coach and the one on each side.</p>
+                </>
+              ) : (
+                <>
+                  {inSight.includes(selected.position) ? (
+                    <>
+                      <p>How full is coach {selected.position} now?</p>
+                      <div className="levels">
+                        {LEVELS.map((name, index) => (
+                          <button key={name} onClick={() => onReading(serviceId, selected.position, inCoach, index + 1)}>{name}</button>
+                        ))}
+                      </div>
+                    </>
+                  ) : <p className="warning">You cannot see this coach from yours.</p>}
+                  <p className="hint">You are in coach {inCoach}, so you can report {inSight.slice(0, -1).join(', ')} and {inSight.at(-1)}. <button className="link" onClick={() => setSeat(null)}>Change my coach</button></p>
+                </>
+              )}
             </div>
           ) : (
             <p className="hint">Tap a coach to see details or report how full it is.</p>

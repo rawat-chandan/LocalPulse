@@ -5,7 +5,7 @@ All calls start with `/api` and use JSON. When the app runs, `/swagger-ui.html` 
 - **Account: yes** means you must send `Authorization: Bearer <token>`. You get the token from `verify` or `guest`.
 - `line` is `western`, `central` or `harbour`. A station id looks like `dadar`, a train id like `W-UP-0900`.
 - A **position** is `{ "lat": 19.0186, "lon": 72.8439, "accuracyM": 20 }`. It is used for the check and then dropped.
-- Times of trains are minutes after midnight, so `540` is 9:00.
+- Times of trains are minutes after midnight, so `540` is 9:00. A day lasts until 3 am, so `1470` is half past midnight.
 
 ## Sign-in
 
@@ -30,7 +30,9 @@ In demo mode the first answer contains the code as `demoCode`.
 | --- | --- | --- |
 | `GET /api/reports?line=&station=` | no | Live reports, most important first. `station` is optional |
 | `POST /api/reports` | yes | Files a report, or adds your "yes" when the same one is already live |
-| `POST /api/reports/{id}/votes` | yes | Says yes or no to a report. Body: `stance` is `CONFIRM` or `DENY`, `position` |
+| `POST /api/reports/{id}/edit` | yes | Changes your own report, within 15 minutes and before anyone answers. Body: `serviceId`, `platform`, `delayMinutes`, `waterLevel`, `note` |
+| `POST /api/reports/{id}/delete` | yes | Takes back your own report, unless others confirmed it |
+| `POST /api/reports/{id}/votes` | yes | Says yes or no to somebody else's report. Body: `stance` is `CONFIRM` or `DENY`, `position` |
 | `GET /api/reports/{id}/why` | no | Shows how the result came about: weights on both sides and what is missing |
 | `POST /api/reports/draft` | yes | Turns a sentence into a filled form. Saves nothing. Body: `text` |
 
@@ -55,11 +57,11 @@ number of people on each side, and in `mine` whether your own answer counted.
 
 | Call | Account | What it does |
 | --- | --- | --- |
-| `GET /api/lines` | no | All lines with their stations |
+| `GET /api/lines` | no | All lines with their stations. `branch` is `null` on the part that all trains share |
 | `GET /api/stations/{id}/departures?line=` | no | Next trains |
 | `GET /api/stations/{id}/delays?line=` | no | Forecast: how late each of them will be, and why |
-| `GET /api/stations/{id}/last-trains?line=` | no | The last train in each direction |
-| `GET /api/stations/{id}/ac-trains?line=` | no | Only AC trains: `ON_TIME`, `LATE`, `CANCELLED` or `UNKNOWN` |
+| `GET /api/stations/{id}/last-trains?line=` | no | The last train to each end of the line |
+| `GET /api/stations/{id}/ac-trains?line=&to=` | no | Only AC trains still to come. `to` is optional, and adds when they arrive there: `ON_TIME`, `LATE`, `CANCELLED` or `UNKNOWN` |
 | `GET /api/journeys?line=&from=&to=` | no | Trains between two stations, earliest arrival first, delays included |
 | `GET /api/stations/{id}/platform-changes?line=` | no | Trains that come on another platform |
 | `GET /api/lines/{id}/water` | no | Where the water is, and where trains may stop |
@@ -69,7 +71,7 @@ number of people on each side, and in `mine` whether your own answer counted.
 | Call | Account | What it does |
 | --- | --- | --- |
 | `GET /api/trains/{id}/crowd` | no | How full each coach is, and the emptiest one |
-| `POST /api/crowd` | yes | Says how full a coach is. Body: `serviceId`, `stationId`, `coach`, `level` 1 to 4, `position` |
+| `POST /api/crowd` | yes | Says how full a coach is. Body: `serviceId`, `stationId`, `coach`, `inCoach` (the one you are in), `level` 1 to 4, `position`. `coach` can be at most one away from `inCoach` |
 | `GET /api/trains/{id}/coach?from=&to=&exit=&kind=` | no | The best coach to board. `exit` and `kind` are optional |
 | `GET /api/stations/{id}/reserved-coaches?line=` | no | Where the ladies and disabled coaches stop |
 | `GET /api/stations/{id}/queue` | no | How long the ticket queue is |

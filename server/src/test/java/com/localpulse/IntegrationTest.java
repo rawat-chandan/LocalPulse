@@ -89,6 +89,10 @@ abstract class IntegrationTest {
 
         private volatile Instant now = START.toInstant();
 
+        void set(ZonedDateTime moment) {
+            now = moment.toInstant();
+        }
+
         void advance(Duration duration) {
             now = now.plus(duration);
         }

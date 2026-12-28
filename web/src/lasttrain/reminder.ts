@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { askToNotify, notify } from '../shared/notify';
-import { clock, mumbaiDay, mumbaiMinute } from '../shared/text';
+import { notify } from '../shared/notify';
+import { clock, mumbaiMinute, serviceDay } from '../shared/text';
 
 export const WARN_BEFORE_MIN = 20;
 
@@ -28,10 +28,10 @@ export function useLastTrain() {
     if (!reminder) return setDue(false);
     const check = () => {
       const left = reminder.minute - mumbaiMinute();
-      const now = left >= 0 && left <= WARN_BEFORE_MIN && localStorage.getItem(CLOSED) !== mumbaiDay();
+      const now = left >= 0 && left <= WARN_BEFORE_MIN && localStorage.getItem(CLOSED) !== serviceDay();
       setDue(now);
-      if (now && localStorage.getItem(NOTIFIED) !== mumbaiDay()) {
-        localStorage.setItem(NOTIFIED, mumbaiDay());
+      if (now && localStorage.getItem(NOTIFIED) !== serviceDay()) {
+        localStorage.setItem(NOTIFIED, serviceDay());
         void notify(`Last train to ${reminder.destination} at ${clock(reminder.minute)}`,
           `From ${reminder.stationName}. Sample timetable, check the station board.`, 'last-train');
       }
@@ -47,11 +47,10 @@ export function useLastTrain() {
     localStorage.removeItem(CLOSED);
     localStorage.removeItem(NOTIFIED);
     setReminder(next);
-    if (next) askToNotify();
   }, []);
 
   const dismiss = useCallback(() => {
-    localStorage.setItem(CLOSED, mumbaiDay());
+    localStorage.setItem(CLOSED, serviceDay());
     setDue(false);
   }, []);
 

@@ -106,6 +106,6 @@ class SentenceReaderTest {
     }
 
     private static Station station(String id, String name, String nameMr) {
-        return new Station(id, name, nameMr, 0, 0);
+        return new Station(id, name, nameMr, null, 0, 0);
     }
 }

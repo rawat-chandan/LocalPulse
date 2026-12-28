@@ -1,6 +1,7 @@
 import { sawAnswer, sawNoNetwork } from '../offline/status';
 
-export type Station = { id: string; name: string; nameMr: string; lat: number; lon: number };
+/** `branch` is null on the stretch that all trains of the line share. */
+export type Station = { id: string; name: string; nameMr: string; lat: number; lon: number; branch: string | null };
 export type Line = { id: string; name: string; color: string; stations: Station[] };
 export type Departure = { serviceId: string; direction: 'UP' | 'DOWN'; destination: string; cars: number; fast: boolean; ac: boolean; minute: number };
 export type Position = { lat: number; lon: number; accuracyM: number };
@@ -33,6 +34,9 @@ export type Report = {
   scheduleCheck: 'CONSISTENT' | 'CONTRADICTED' | 'NOT_APPLICABLE';
   createdAt: string;
   mine: { stance: Stance; counted: boolean; locationCheck: LocationResult } | null;
+  train: { destination: string; due: number } | null;
+  /** Set on your own reports only. */
+  own: { canEdit: boolean; canDelete: boolean } | null;
 };
 export type Side = {
   trusted: number;
@@ -96,6 +100,8 @@ export type AcTrain = {
   minute: number;
   state: 'ON_TIME' | 'LATE' | 'CANCELLED' | 'UNKNOWN';
   late: number | null;
+  /** Only when a destination was given. */
+  arrives: number | null;
   seenAt: string | null;
   at: string | null;
 };
@@ -177,6 +183,21 @@ export class ApiError extends Error {
   }
 }
 
+let guests = false;
+let renewing: Promise<boolean> | null = null;
+
+/**
+ * The public demo deletes its accounts every two hours and whenever the server starts. A guest never typed anything to
+ * sign in, so a new account is made for them without a question. Requests that fail together share one.
+ */
+function renewGuest(used: string): Promise<boolean> {
+  if (session.get() !== used) return Promise.resolve(session.get() !== null);
+  renewing ??= call<{ token: string }>('/api/auth/guest', {})
+    .then(({ token }) => { session.set(token); return true; }, () => false)
+    .finally(() => { renewing = null; });
+  return renewing;
+}
+
 async function call<T>(path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};
   const token = session.get();
@@ -193,7 +214,9 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
   });
   sawAnswer(response);
   if (!response.ok) {
-    if (response.status === 401) session.clear();
+    if (response.status === 401 && guests && headers.Authorization && await renewGuest(token!)) return call(path, body);
+    // Another request may have signed in again meanwhile. That session is good.
+    if (response.status === 401 && session.get() === token) session.clear();
     const problem = await response.json().catch(() => null);
     throw new ApiError(
       response.status,
@@ -205,7 +228,11 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 }
 
 export const api = {
-  config: () => call<{ demo: boolean; guests: boolean }>('/api/config'),
+  config: async () => {
+    const config = await call<{ demo: boolean; guests: boolean }>('/api/config');
+    guests = config.guests;
+    return config;
+  },
   lines: () => call<Line[]>('/api/lines'),
   departures: (line: string, station: string) => call<Departure[]>(`/api/stations/${station}/departures?line=${line}`),
   lastTrains: (line: string, station: string) => call<Departure[]>(`/api/stations/${station}/last-trains?line=${line}`),
@@ -216,6 +243,8 @@ export const api = {
   why: (id: string) => call<Explanation>(`/api/reports/${id}/why`),
   draft: (text: string) => call<SpokenReport>('/api/reports/draft', { text }),
   submit: (body: object) => call<Report>('/api/reports', body),
+  editReport: (id: string, body: object) => call<Report>(`/api/reports/${id}/edit`, body),
+  deleteReport: (id: string) => call<void>(`/api/reports/${id}/delete`, {}),
   vote: (id: string, stance: Stance, position: Position | null) =>
     call<Report>(`/api/reports/${id}/votes`, { stance, position }),
   crowd: (train: string) => call<TrainCrowd>(`/api/trains/${train}/crowd`),
@@ -225,7 +254,8 @@ export const api = {
   queue: (station: string) => call<Queue>(`/api/stations/${station}/queue`),
   addQueue: (station: string, level: number, position: Position) => call<Queue>(`/api/stations/${station}/queue`, { level, position }),
   journeys: (line: string, from: string, to: string) => call<JourneyOption[]>(`/api/journeys?${new URLSearchParams({ line, from, to })}`),
-  acTrains: (line: string, station: string) => call<AcTrain[]>(`/api/stations/${station}/ac-trains?line=${line}`),
+  acTrains: (line: string, station: string, to?: string) =>
+    call<AcTrain[]>(`/api/stations/${station}/ac-trains?${new URLSearchParams({ line, ...(to && { to }) })}`),
   platformChanges: (line: string, station: string) => call<PlatformChange[]>(`/api/stations/${station}/platform-changes?line=${line}`),
   addCrowd: (body: object) => call<TrainCrowd>('/api/crowd', body),
   requestOtp: (phone: string) => call<{ sent: boolean; demoCode?: string }>('/api/auth/otp', { phone }),
@@ -247,14 +277,26 @@ export const api = {
   me: () => call<Me>('/api/me'),
 };
 
-/** Resolves to null when the user says no or the phone cannot tell. The server then does not count the report. */
-export function locate(): Promise<Position | null> {
+export type Located = { position: Position } | { problem: 'DENIED' | 'NOT_FOUND' };
+
+/** Asks for the location. The browser shows its question the first time. */
+export function askLocation(): Promise<Located> {
   return new Promise((resolve) => {
-    if (!navigator.geolocation) return resolve(null);
+    if (!navigator.geolocation) return resolve({ problem: 'NOT_FOUND' });
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => resolve({ lat: coords.latitude, lon: coords.longitude, accuracyM: coords.accuracy }),
-      () => resolve(null),
+      ({ coords }) => resolve({ position: { lat: coords.latitude, lon: coords.longitude, accuracyM: coords.accuracy } }),
+      (error) => resolve({ problem: error.code === error.PERMISSION_DENIED ? 'DENIED' : 'NOT_FOUND' }),
       { enableHighAccuracy: true, timeout: 10_000, maximumAge: 30_000 },
     );
   });
 }
+
+/** Resolves to null when the user says no or the phone cannot tell. The server then does not count the report. */
+export async function locate(): Promise<Position | null> {
+  const found = await askLocation();
+  return 'position' in found ? found.position : null;
+}
+
+/** One degree of longitude is shorter than one of latitude, by cos(19°) in Mumbai. */
+export const kmBetween = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) =>
+  Math.hypot(a.lat - b.lat, (a.lon - b.lon) * 0.945) * 111;

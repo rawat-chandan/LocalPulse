@@ -1,9 +1,11 @@
 package com.localpulse.network;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import com.localpulse.common.ApiException;
@@ -16,15 +18,33 @@ import org.springframework.stereotype.Service;
 public class NetworkService {
 
     /** Enough for the next hour and a half with fast and slow trains in both directions. */
-    public static final int NEXT_TRAINS = 24;
+    public static final int NEXT_TRAINS = 32;
 
-    public record Line(String id, String name, String color, List<Station> stations) {
+    /** @param branch the branch it is on, or null on the stretch that all trains of the line share */
+    public record Stop(String id, String name, String nameMr, double lat, double lon, String branch) {
+    }
+
+    /** @param stations from the city outwards, one branch after the other */
+    public record Line(String id, String name, String color, List<Stop> stations) {
+
+        /** Every way through the line, from the city to the end of a branch. */
+        public List<List<Stop>> routes() {
+            List<String> branches = stations.stream().map(Stop::branch).filter(Objects::nonNull).distinct().toList();
+            return branches.isEmpty() ? List.of(stations) : branches.stream()
+                    .map(branch -> stations.stream()
+                            .filter(stop -> stop.branch() == null || stop.branch().equals(branch)).toList())
+                    .toList();
+        }
     }
 
     public record Train(String id, String lineId, String direction, String destination, int cars) {
     }
 
     public record Departure(String serviceId, String direction, String destination, int cars, boolean fast, boolean ac, int minute) {
+    }
+
+    /** A train at one station, as people name it: "the 10:17 to Virar". */
+    public record Call(String serviceId, String stationId, String destination, int due) {
     }
 
     public record Coach(int position, String kind) {
@@ -37,15 +57,15 @@ public class NetworkService {
     }
 
     public List<Line> lines() {
-        Map<String, List<Station>> stations = new LinkedHashMap<>();
+        Map<String, List<Stop>> stations = new LinkedHashMap<>();
         jdbc.sql("""
-                select ls.line_id, s.id, s.name, s.name_mr, s.lat, s.lon
+                select ls.line_id, s.id, s.name, s.name_mr, s.lat, s.lon, ls.branch
                 from line_station ls join station s on s.id = ls.station_id order by ls.line_id, ls.seq
                 """)
                 .query(rs -> {
                     stations.computeIfAbsent(rs.getString("line_id"), id -> new ArrayList<>())
-                            .add(new Station(rs.getString("id"), rs.getString("name"), rs.getString("name_mr"),
-                                    rs.getDouble("lat"), rs.getDouble("lon")));
+                            .add(new Stop(rs.getString("id"), rs.getString("name"), rs.getString("name_mr"),
+                                    rs.getDouble("lat"), rs.getDouble("lon"), rs.getString("branch")));
                 });
         return jdbc.sql("select id, name, color from line order by seq")
                 .query((rs, row) -> new Line(rs.getString("id"), rs.getString("name"), rs.getString("color"),
@@ -54,13 +74,13 @@ public class NetworkService {
     }
 
     public Station station(String id) {
-        return jdbc.sql("select id, name, name_mr, lat, lon from station where id = ?").param(id)
+        return jdbc.sql("select id, name, name_mr, name_hi, lat, lon from station where id = ?").param(id)
                 .query(Station.class).optional()
                 .orElseThrow(() -> ApiException.notFound("Unknown station: " + id));
     }
 
     public List<Station> stations() {
-        return jdbc.sql("select id, name, name_mr, lat, lon from station").query(Station.class).list();
+        return jdbc.sql("select id, name, name_mr, name_hi, lat, lon from station").query(Station.class).list();
     }
 
     public void requireOnLine(String lineId, String stationId) {
@@ -69,6 +89,11 @@ public class NetworkService {
         if (!found) {
             throw ApiException.badRequest("That station is not on this line.");
         }
+    }
+
+    public Line line(String id) {
+        return lines().stream().filter(line -> line.id().equals(id)).findFirst()
+                .orElseThrow(() -> ApiException.notFound("Unknown line: " + id));
     }
 
     /** Distance from the city end of the line. */
@@ -91,6 +116,18 @@ public class NetworkService {
                 .params(serviceId, stationId).query(Integer.class).optional();
     }
 
+    /** Every stop of these trains. */
+    public List<Call> calls(Collection<String> serviceIds) {
+        if (serviceIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                select v.id as service_id, t.station_id, d.name as destination, t.minute as due
+                from service v join service_stop t on t.service_id = v.id join station d on d.id = v.destination
+                where v.id in (:ids)
+                """).param("ids", serviceIds).query(Call.class).list();
+    }
+
     public boolean anyTrainBetween(String lineId, String stationId, int from, int to) {
         return jdbc.sql("""
                 select exists (select 1 from service_stop t join service v on v.id = t.service_id
@@ -109,15 +146,15 @@ public class NetworkService {
                 """).params(stationId, lineId, fromMinute, limit).query(Departure.class).list();
     }
 
-    /** The last train of the day in each direction. A station at the end of the line has only one. */
+    /** The last train of the day to each end of the line. */
     public List<Departure> lastTrains(String lineId, String stationId) {
         return jdbc.sql("""
-                select distinct on (v.direction) v.id as service_id, v.direction, d.name as destination, v.cars, v.fast, v.ac, t.minute
+                select distinct on (v.direction, v.destination) v.id as service_id, v.direction, d.name as destination, v.cars, v.fast, v.ac, t.minute
                 from service_stop t
                          join service v on v.id = t.service_id
                          join station d on d.id = v.destination
                 where t.station_id = ? and v.line_id = ? and v.destination <> t.station_id
-                order by v.direction, t.minute desc, v.id
+                order by v.direction, v.destination, t.minute desc, v.id
                 """).params(stationId, lineId).query(Departure.class).list();
     }
 

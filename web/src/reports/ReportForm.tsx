@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import type { Departure, ReportType, SpokenReport, Station } from '../shared/api';
+import type { Departure, Report, ReportType, SpokenReport, Station } from '../shared/api';
 import { Dialog } from '../shared/Dialog';
 import { Icon, TYPE_ICON } from '../shared/icons';
 import { Speak } from './Speak';
@@ -8,6 +8,8 @@ import { REPORT_TYPES, WATER_LEVELS, clock } from '../shared/text';
 type Props = {
   station: Station;
   departures: Departure[];
+  /** The report to correct. Without one, a new report is made. */
+  editing?: Report;
   /** Moves to another station of this line. Tells whether it is on the line. */
   onStation: (id: string) => boolean;
   onClose: () => void;
@@ -18,13 +20,13 @@ const TYPES = Object.keys(REPORT_TYPES) as ReportType[];
 const NEEDS_TRAIN: ReportType[] = ['TRAIN_NOT_ARRIVED', 'CANCELLED'];
 const DELAYS = [5, 10, 15, 20, 30, 45];
 
-export function ReportForm({ station, departures, onStation, onClose, onSubmit }: Props) {
-  const [type, setType] = useState<ReportType | null>(null);
-  const [serviceId, setServiceId] = useState('');
-  const [platform, setPlatform] = useState('');
-  const [delay, setDelay] = useState<number | null>(null);
-  const [water, setWater] = useState(2);
-  const [note, setNote] = useState('');
+export function ReportForm({ station, departures, editing, onStation, onClose, onSubmit }: Props) {
+  const [type, setType] = useState<ReportType | null>(editing?.type ?? null);
+  const [serviceId, setServiceId] = useState(editing?.serviceId ?? '');
+  const [platform, setPlatform] = useState(editing?.platform ? String(editing.platform) : '');
+  const [delay, setDelay] = useState<number | null>(editing?.delayMinutes ?? null);
+  const [water, setWater] = useState(editing?.waterLevel ?? 2);
+  const [note, setNote] = useState(editing?.note ?? '');
   const [speaking, setSpeaking] = useState(false);
   const [heard, setHeard] = useState('');
   const [busy, setBusy] = useState(false);
@@ -87,15 +89,18 @@ export function ReportForm({ station, departures, onStation, onClose, onSubmit }
   };
 
   return (
-    <Dialog title={REPORT_TYPES[type]} onClose={onClose}>
+    <Dialog title={editing ? `Edit: ${REPORT_TYPES[type]}` : REPORT_TYPES[type]} onClose={onClose}>
       <form onSubmit={submit}>
         {heard && <p className="warning" role="status">{heard}</p>}
-        <p className="meta">At {station.name}. <button type="button" className="link" onClick={() => { setType(null); setHeard(''); }}>Change what happened</button></p>
+        <p className="meta">At {station.name}. {!editing && <button type="button" className="link" onClick={() => { setType(null); setHeard(''); }}>Change what happened</button>}</p>
         {aboutTrain && (
           <label>
             Train
             <select value={serviceId} required={NEEDS_TRAIN.includes(type)} onChange={(event) => setServiceId(event.target.value)}>
               <option value="">{NEEDS_TRAIN.includes(type) ? 'Pick a train' : 'All trains'}</option>
+              {editing?.serviceId && editing.train && !departures.some((train) => train.serviceId === editing.serviceId) && (
+                <option value={editing.serviceId}>{clock(editing.train.due)} to {editing.train.destination}</option>
+              )}
               {departures.map((train) => (
                 <option key={train.serviceId} value={train.serviceId}>{clock(train.minute)} to {train.destination}</option>
               ))}
@@ -131,11 +136,11 @@ export function ReportForm({ station, departures, onStation, onClose, onSubmit }
           </label>
         )}
         <label>
-          Details, optional
+          Details (optional)
           <textarea maxLength={280} rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
         </label>
-        <button className="primary" disabled={busy}>{busy ? 'Checking your location' : 'Send report'}</button>
-        <p className="hint">Your location is used once, to check that you are near the station. It is not saved.</p>
+        <button className="primary" disabled={busy}>{editing ? 'Save changes' : busy ? 'Checking your location' : 'Send report'}</button>
+        {!editing && <p className="hint">Your location is used once, to check that you are near the station. It is not saved.</p>}
       </form>
     </Dialog>
   );

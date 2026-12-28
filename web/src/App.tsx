@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { API, ApiError, api, locate, session, type Departure, type Forecasts, type Line, type LineWater, type Me, type Position, type Report, type SosAlert, type Station } from './shared/api';
+import { API, ApiError, api, askLocation, kmBetween, locate, session, type Departure, type Forecasts, type Line, type LineWater, type Located, type Me, type Position, type Report, type SosAlert } from './shared/api';
 import { ReservedCoaches } from './boarding/ReservedCoaches';
 import { Board } from './network/Board';
 import { Feed } from './reports/Feed';
 import { Icon } from './shared/icons';
 import { Lost } from './lost/Lost';
+import { StationOptions } from './network/StationOptions';
 import { LineMap } from './network/LineMap';
 import { ReportForm } from './reports/ReportForm';
 import { SignIn } from './auth/SignIn';
@@ -19,7 +20,7 @@ import { PlatformAlert } from './platform/PlatformAlert';
 import { QueueCard } from './queue/QueueCard';
 import { LastTrainBanner, LastTrains } from './lasttrain/LastTrains';
 import { useLastTrain } from './lasttrain/reminder';
-import { NOT_COUNTED } from './shared/text';
+import { NOT_COUNTED, NO_LOCATION } from './shared/text';
 
 const TABS = [['reports', 'Updates', 'pulse'], ['trains', 'Trains', 'train'], ['station', 'Station', 'sign'], ['lost', 'Lost', 'bag'], ['trust', 'Trust', 'shield']] as const;
 
@@ -47,6 +48,7 @@ export function App() {
   const [water, setWater] = useState<LineWater>(DRY);
   const [me, setMe] = useState<Me | null>(null);
   const [dialog, setDialog] = useState<'sign-in' | 'report' | 'sos' | null>(null);
+  const [editing, setEditing] = useState<Report | null>(null);
   const [alerts, setAlerts] = useState<SosAlert[]>([]);
   const [message, setMessage] = useState('');
   const [waking, setWaking] = useState(false);
@@ -160,8 +162,12 @@ export function App() {
     return () => clearTimeout(timer);
   }, [message]);
 
-  const position = async (): Promise<Position | null> =>
-    demo && atStation && station ? { lat: station.lat, lon: station.lon, accuracyM: 20 } : locate();
+  const whereAmI = async (): Promise<Located> =>
+    demo && atStation && station ? { position: { lat: station.lat, lon: station.lon, accuracyM: 20 } } : askLocation();
+  const position = async (): Promise<Position | null> => {
+    const found = await whereAmI();
+    return 'position' in found ? found.position : null;
+  };
 
   const pickLine = (id: string) => {
     if (id === lineId) return;
@@ -180,12 +186,10 @@ export function App() {
   const findNearest = async () => {
     const here = await locate();
     if (!here) return setMessage('Turn on your location to find the nearest station.');
-    // One degree of longitude is shorter than one of latitude, by cos(19°) in Mumbai.
-    const distance = (item: Station) => Math.hypot(item.lat - here.lat, (item.lon - here.lon) * 0.945) * 111;
     const onThisLine = (item: Line) => (item.id === lineId ? 0 : 1);
     const [found] = [...lines]
       .sort((a, b) => onThisLine(a) - onThisLine(b))
-      .flatMap((item) => item.stations.map((stop) => ({ line: item, stop, km: distance(stop) })))
+      .flatMap((item) => item.stations.map((stop) => ({ line: item, stop, km: kmBetween(stop, here) })))
       .sort((a, b) => a.km - b.km);
     if (!found || found.km > 50) return setMessage('You are too far from the Mumbai network.');
     pickLine(found.line.id);
@@ -263,7 +267,7 @@ export function App() {
               <span className="sr">Station</span>
               <span lang="mr">{station?.nameMr ?? '\u00a0'}</span>
               <select value={stationId} onChange={(event) => pickStation(event.target.value)}>
-                {line?.stations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                {line && <StationOptions line={line} />}
               </select>
             </label>
             <button onClick={findNearest}><Icon name="near" /> Near me</button>
@@ -292,22 +296,27 @@ export function App() {
                 const result = await api.vote(id, stance, await position());
                 return result.mine?.counted ? 'Thanks. Your answer counts.' : notCounted(result);
               })}
+              onEdit={setEditing}
+              onDelete={(id) => act(async () => {
+                await api.deleteReport(id);
+                return 'Your report is deleted.';
+              })}
             />
           )}
-          {tab === 'trains' && station && (
+          {tab === 'trains' && line && station && (
             <Trains
               lineId={lineId}
-              stations={line?.stations ?? []}
+              line={line}
               stationId={stationId}
               departures={departures}
               forecasts={forecasts}
               revision={revision}
               picked={train}
               onPick={setTrain}
-              onReading={(serviceId, coach, level) => act(async () => {
-                const where = await position();
-                if (!where) return 'Turn on your location to report the crowd.';
-                await api.addCrowd({ serviceId, stationId, coach, level, position: where });
+              onReading={(serviceId, coach, inCoach, level) => act(async () => {
+                const found = await whereAmI();
+                if ('problem' in found) return NO_LOCATION[found.problem];
+                await api.addCrowd({ serviceId, stationId, coach, inCoach, level, position: found.position });
                 return `Thanks. Coach ${coach} updated.`;
               })}
             />
@@ -315,18 +324,19 @@ export function App() {
           {tab === 'station' && line && station && (
             <>
               <QueueCard
-                stationId={stationId}
-                stationName={station.name}
+                key={stationId}
+                station={station}
                 revision={revision}
-                onReading={(level) => act(async () => {
-                  const where = await position();
-                  if (!where) return 'Turn on your location to report the queue.';
+                signedIn={signedIn}
+                onSignIn={() => setDialog('sign-in')}
+                onLocate={whereAmI}
+                onReading={(level, where) => act(async () => {
                   await api.addQueue(stationId, level, where);
                   return 'Thanks. Queue updated.';
                 })}
               />
               <LastTrains line={line} station={station} reminder={lastTrain.reminder} onRemind={lastTrain.set} />
-              <ReservedCoaches lineId={lineId} stationId={stationId} stationName={station.name} />
+              <ReservedCoaches lineId={lineId} stationId={stationId} stationName={station.name} departures={departures} revision={revision} />
             </>
           )}
           {tab === 'lost' && line && station && (
@@ -407,6 +417,20 @@ export function App() {
             }
             setDialog(null);
             return result.mine?.counted ? 'Report sent. Others can now confirm it.' : notCounted(result);
+          })}
+        />
+      )}
+      {editing && station && (
+        <ReportForm
+          editing={editing}
+          station={line?.stations.find((item) => item.id === editing.stationId) ?? station}
+          departures={editing.stationId === stationId ? departures : []}
+          onStation={() => false}
+          onClose={() => setEditing(null)}
+          onSubmit={(body) => act(async () => {
+            await api.editReport(editing.id, body);
+            setEditing(null);
+            return 'Your report is changed.';
           })}
         />
       )}

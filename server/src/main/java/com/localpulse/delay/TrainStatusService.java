@@ -3,11 +3,12 @@ package com.localpulse.delay;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+
+import com.localpulse.network.ServiceDay;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -67,7 +68,7 @@ public class TrainStatusService {
                 ) said join service_stop t on t.service_id = said.service_id and t.station_id = said.station_id
                 order by said.service_id, said.at desc
                 """)
-                .param("ids", serviceIds).param("today", LocalDate.now(clock))
+                .param("ids", serviceIds).param("today", ServiceDay.now(clock).date())
                 .param("now", Timestamp.from(clock.instant()))
                 .query(Word.class).list().stream()
                 .map(this::judge).collect(Collectors.toMap(Status::serviceId, Function.identity()));
@@ -79,7 +80,7 @@ public class TrainStatusService {
         }
         Integer minutes = word.stated();
         if (word.kind().equals("SEEN")) {
-            int seen = word.at().atZone(clock.getZone()).toLocalTime().toSecondOfDay() / 60;
+            int seen = ServiceDay.at(word.at(), clock.getZone()).minute();
             minutes = Math.max(0, seen - word.due());
         }
         boolean onTime = minutes != null && minutes <= ON_TIME_MIN;

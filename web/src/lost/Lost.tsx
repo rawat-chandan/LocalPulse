@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, type Chat, type Line, type LostCategory, type LostItem, type LostKind } from '../shared/api';
 import { Dialog } from '../shared/Dialog';
+import { StationOptions } from '../network/StationOptions';
 import { Icon } from '../shared/icons';
 import { CATEGORIES, ago, mumbaiDay } from '../shared/text';
 
@@ -53,7 +54,7 @@ function PostForm({ kind, line, stationId, act, onClose }: { kind: LostKind; lin
         <label>
           {kind === 'LOST' ? 'Where did you get off?' : 'Where did you find it?'}
           <select value={place} onChange={(event) => setPlace(event.target.value)}>
-            {line.stations.map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}
+            <StationOptions line={line} />
           </select>
         </label>
         <div className="pair">
@@ -64,8 +65,8 @@ function PostForm({ kind, line, stationId, act, onClose }: { kind: LostKind; lin
             </select>
           </label>
           <label>
-            Coach, optional
-            <input type="number" inputMode="numeric" min="1" max="15" value={coach} onChange={(event) => setCoach(event.target.value)} />
+            Coach (optional)
+            <input type="number" inputMode="numeric" min="1" max="15" placeholder="e.g. Coach 4" value={coach} onChange={(event) => setCoach(event.target.value)} />
           </label>
         </div>
         <label>

@@ -38,6 +38,16 @@ class PlatformTest extends IntegrationTest {
     }
 
     @Test
+    void theReportNamesTheTrain() {
+        var due = network.departures("western", "dadar", 9 * 60 + 10, 1).getFirst();
+        assertThat(say(trustedUser(), due.serviceId(), 5).train())
+                .isEqualTo(new ReportView.Train(due.destination(), due.minute()));
+        say(trustedUser(), null, 6);
+        assertThat(reports.feed("western", "dadar", null)).extracting(ReportView::train)
+                .containsExactlyInAnyOrder(new ReportView.Train(due.destination(), due.minute()), null);
+    }
+
+    @Test
     void newAccountsCannotSendPeopleToTheWrongPlatform() {
         for (int i = 0; i < 12; i++) {
             say(newUser(), train(), 7);

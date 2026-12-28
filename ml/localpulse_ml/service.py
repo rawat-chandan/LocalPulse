@@ -26,7 +26,7 @@ class Train(BaseModel):
     line: Literal["western", "central", "harbour"]
     km: Annotated[float, Field(ge=0, le=200)]
     towards_city: bool
-    minute: Annotated[int, Field(ge=0, lt=1600)]
+    minute: Annotated[int, Field(ge=0, lt=1700)]
     weekday: Annotated[int, Field(ge=0, le=6)]
     report_weight: Annotated[float, Field(ge=0)] = 0
     report_minutes: Annotated[float, Field(ge=0, le=240)] | None = None

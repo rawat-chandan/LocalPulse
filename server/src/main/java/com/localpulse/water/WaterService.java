@@ -10,9 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import com.localpulse.common.ApiException;
 import com.localpulse.network.NetworkService;
-import com.localpulse.network.Station;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -51,9 +49,9 @@ public class WaterService {
      */
     @Transactional(readOnly = true)
     public LineWater on(String lineId) {
-        List<String> stations = network.lines().stream().filter(line -> line.id().equals(lineId)).findFirst()
-                .orElseThrow(() -> ApiException.notFound("Unknown line: " + lineId))
-                .stations().stream().map(Station::id).toList();
+        NetworkService.Line line = network.line(lineId);
+        List<List<String>> routes = line.routes().stream()
+                .map(route -> route.stream().map(NetworkService.Stop::id).toList()).toList();
         Map<String, Spot> worst = new LinkedHashMap<>();
         jdbc.sql("""
                 select w.id as report_id, w.station_id, w.water_level as level, w.confirmed, w.created_at as since
@@ -66,10 +64,12 @@ public class WaterService {
 
         Set<String> mayStop = new HashSet<>();
         worst.values().stream().filter(spot -> spot.confirmed() && spot.level() >= HOLDS_TRAINS).forEach(spot -> {
-            int at = stations.indexOf(spot.stationId());
-            mayStop.addAll(stations.subList(Math.max(0, at - STATIONS_EACH_SIDE),
-                    Math.min(stations.size(), at + STATIONS_EACH_SIDE + 1)));
+            routes.stream().filter(route -> route.contains(spot.stationId())).forEach(route -> {
+                int at = route.indexOf(spot.stationId());
+                mayStop.addAll(route.subList(Math.max(0, at - STATIONS_EACH_SIDE),
+                        Math.min(route.size(), at + STATIONS_EACH_SIDE + 1)));
+            });
         });
-        return new LineWater(List.copyOf(worst.values()), stations.stream().filter(mayStop::contains).toList());
+        return new LineWater(List.copyOf(worst.values()), line.stations().stream().map(NetworkService.Stop::id).filter(mayStop::contains).toList());
     }
 }

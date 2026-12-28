@@ -5,11 +5,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -22,15 +24,16 @@ import com.localpulse.common.Stance;
 import com.localpulse.crowd.SightingService;
 import com.localpulse.crowd.TrainSeen;
 import com.localpulse.integrity.BurstDetector;
-import com.localpulse.integrity.ConsensusEngine;
 import com.localpulse.integrity.ConsensusEngine.Verdict;
 import com.localpulse.integrity.ConsensusEngine.Vote;
+import com.localpulse.integrity.ConsensusEngine;
 import com.localpulse.integrity.IntegrityProperties;
 import com.localpulse.integrity.LocationCheck;
 import com.localpulse.integrity.Position;
 import com.localpulse.integrity.ScheduleCheck;
 import com.localpulse.live.LiveEvent;
 import com.localpulse.network.NetworkService;
+import com.localpulse.network.ServiceDay;
 import com.localpulse.trust.TrustService;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -94,6 +97,22 @@ public class ReportService {
     @Transactional
     public ReportView submit(UUID userId, NewReport input) {
         limit(userId);
+        requireComplete(input);
+        Instant now = clock.instant();
+        Instant madeAt = madeAt(input, now);
+        ScheduleCheck.Result schedule = schedule(input, madeAt);
+
+        lock(input.stationId(), input.type());
+        String key = claimKey(input);
+        if (reports.endedSince(key, madeAt)) {
+            throw ApiException.conflict("Others said that this is over already.");
+        }
+        Report report = reports.findLiveClaim(key, now)
+                .orElseGet(() -> reports.save(new Report(userId, input, key, schedule, madeAt)));
+        return addEvidence(report, userId, Stance.CONFIRM, input.position(), madeAt);
+    }
+
+    private void requireComplete(NewReport input) {
         network.requireOnLine(input.lineId(), input.stationId());
         if (input.serviceId() != null && !network.train(input.serviceId()).lineId().equals(input.lineId())) {
             throw ApiException.badRequest("That train does not run on this line.");
@@ -111,31 +130,93 @@ public class ReportService {
         if ((input.type() == ReportType.WATERLOGGING) != (input.waterLevel() != null)) {
             throw ApiException.badRequest("Say how high the water is, for a water report only.");
         }
-        Instant now = clock.instant();
-        Instant madeAt = madeAt(input, now);
-        int minute = madeAt.atZone(clock.getZone()).toLocalTime().toSecondOfDay() / 60;
-        ScheduleCheck.Result schedule = scheduleCheck.check(input.type(), input.lineId(), input.stationId(),
-                input.serviceId(), minute);
+    }
 
-        lock(input.stationId(), input.type());
-        String key = claimKey(input);
-        if (reports.endedSince(key, madeAt)) {
-            throw ApiException.conflict("Others said that this is over already.");
+    private ScheduleCheck.Result schedule(NewReport input, Instant madeAt) {
+        int minute = ServiceDay.at(madeAt, clock.getZone()).minute();
+        return scheduleCheck.check(input.type(), input.lineId(), input.stationId(), input.serviceId(), minute);
+    }
+
+    /** Corrects a report nobody else has answered yet. Changing it later would put words into their mouths. */
+    @Transactional
+    public ReportView edit(UUID userId, UUID reportId, ReportEdit edit) {
+        Report report = own(userId, reportId);
+        Instant now = clock.instant();
+        List<Evidence> given = evidence.findByReportId(reportId);
+        if (given.stream().anyMatch(item -> !item.getUserId().equals(userId))) {
+            throw ApiException.conflict("Others have answered this report already. You can still delete it.");
         }
-        Report report = reports.findLiveClaim(key, now)
-                .orElseGet(() -> reports.save(new Report(input, key, schedule, madeAt)));
-        return addEvidence(report, userId, Stance.CONFIRM, input.position(), madeAt);
+        if (!report.editable(now)) {
+            throw ApiException.conflict("It is too late to edit this report. Delete it and send a new one.");
+        }
+        NewReport input = new NewReport(report.getType(), report.getLineId(), report.getStationId(), edit.serviceId(),
+                edit.platform(), edit.delayMinutes(), edit.note(), null, edit.waterLevel());
+        requireComplete(input);
+        String key = claimKey(input);
+        if (reports.findLiveClaim(key, now).filter(other -> other != report).isPresent()) {
+            throw ApiException.conflict("Somebody reported exactly that already. Delete yours and confirm theirs.");
+        }
+        report.say(input, key, schedule(input, report.getCreatedAt()));
+        settleIfDecided(report);
+        events.publishEvent(new LiveEvent(report.getLineId(), "report"));
+        return view(report, userId, now);
+    }
+
+    /**
+     * Takes back what the author said. When others confirmed the same, the report stays theirs. When others only denied
+     * it, the report closes and costs nobody trust: a false report is gone, which is what the denials were for.
+     */
+    @Transactional
+    public void delete(UUID userId, UUID reportId) {
+        Report report = own(userId, reportId);
+        if (report.getStatus().settled()) {
+            throw ApiException.conflict("Others have confirmed this report, so it stays.");
+        }
+        List<Evidence> others = evidence.findByReportId(reportId).stream()
+                .filter(item -> !item.getUserId().equals(userId)).toList();
+        evidence.findByReportIdAndUserId(reportId, userId).ifPresent(evidence::delete);
+        evidence.flush();
+        if (others.isEmpty()) {
+            reports.delete(report);
+        } else {
+            report.disown();
+            if (others.stream().anyMatch(item -> item.getStance() == Stance.CONFIRM && item.counts())) {
+                settleIfDecided(report);
+            } else {
+                report.clear(clock.instant());
+            }
+        }
+        events.publishEvent(new LiveEvent(report.getLineId(), "report"));
+    }
+
+    /** Locks the topic and returns the report, if this person wrote it and it is still open. */
+    private Report own(UUID userId, UUID reportId) {
+        limit(userId);
+        Report report = locked(reportId);
+        if (!report.by(userId)) {
+            throw ApiException.notFound("You have no such report.");
+        }
+        return report;
+    }
+
+    private Report locked(UUID reportId) {
+        ReportRepository.Topic topic = reports.findTopic(reportId)
+                .orElseThrow(() -> ApiException.notFound("Report not found."));
+        lock(topic.stationId(), topic.type());
+        // It may have been deleted while waiting for the lock.
+        Report report = reports.findById(reportId).orElseThrow(() -> ApiException.notFound("Report not found."));
+        if (!report.live(clock.instant())) {
+            throw ApiException.conflict("This report is closed.");
+        }
+        return report;
     }
 
     @Transactional
     public ReportView vote(UUID userId, UUID reportId, Stance stance, Position position) {
         limit(userId);
-        ReportRepository.Topic topic = reports.findTopic(reportId)
-                .orElseThrow(() -> ApiException.notFound("Report not found."));
-        lock(topic.stationId(), topic.type());
-        Report report = reports.findById(reportId).orElseThrow();
-        if (!report.live(clock.instant())) {
-            throw ApiException.conflict("This report is closed.");
+        Report report = locked(reportId);
+        if (report.by(userId)) {
+            throw ApiException.conflict("This is your own report. Edit or delete it instead.");
         }
         return addEvidence(report, userId, stance, position, clock.instant());
     }
@@ -149,8 +230,10 @@ public class ReportService {
                 .toList();
         Map<UUID, List<Evidence>> byReport = evidence.findByReportIdIn(live.stream().map(Report::getId).toList())
                 .stream().collect(Collectors.groupingBy(Evidence::getReportId));
+        Map<UUID, ReportView.Train> trains = trains(live);
         return live.stream()
-                .map(report -> ReportView.of(report, byReport.getOrDefault(report.getId(), List.of()), viewer, now))
+                .map(report -> ReportView.of(report, byReport.getOrDefault(report.getId(), List.of()), viewer, now,
+                        trains.get(report.getId())))
                 // Until someone at the station backs it, only its author sees a report.
                 .filter(view -> view.confirmations() > 0 || view.mine() != null)
                 .sorted(Comparator.comparingDouble(ReportView::priority).reversed())
@@ -215,7 +298,28 @@ public class ReportService {
             settleIfDecided(report);
         }
         events.publishEvent(new LiveEvent(report.getLineId(), "report"));
-        return ReportView.of(report, evidence.findByReportId(report.getId()), userId, now);
+        return view(report, userId, now);
+    }
+
+    private ReportView view(Report report, UUID viewer, Instant now) {
+        return ReportView.of(report, evidence.findByReportId(report.getId()), viewer, now,
+                trains(List.of(report)).get(report.getId()));
+    }
+
+    /** The train each report is about, by report. */
+    private Map<UUID, ReportView.Train> trains(List<Report> about) {
+        List<Report> named = about.stream().filter(report -> report.getServiceId() != null).toList();
+        Map<List<String>, NetworkService.Call> calls = network
+                .calls(named.stream().map(Report::getServiceId).collect(Collectors.toSet())).stream()
+                .collect(Collectors.toMap(call -> List.of(call.serviceId(), call.stationId()), Function.identity()));
+        Map<UUID, ReportView.Train> trains = new HashMap<>();
+        for (Report report : named) {
+            NetworkService.Call call = calls.get(List.of(report.getServiceId(), report.getStationId()));
+            if (call != null) {
+                trains.put(report.getId(), new ReportView.Train(call.destination(), call.due()));
+            }
+        }
+        return trains;
     }
 
     /** A burst taints every open report of that type at the station, not only the one that tipped it over. */

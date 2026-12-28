@@ -40,6 +40,20 @@ class WaterTest extends IntegrationTest {
     }
 
     @Test
+    void waterAtAForkWarnsBothBranchesAndWaterOnOneOnlyThat() {
+        confirmed("kalyan", 3);
+        assertThat(water.on("central").mayStop())
+                .containsExactly("dombivli", "thakurli", "kalyan", "shahad", "ambivli", "vithalwadi", "ulhasnagar");
+        clock.advance(Duration.ofMinutes(1));
+        assertThat(levelNow("karjat")).isEqualTo(3);
+        clock.advance(Duration.ofHours(12));
+        confirmed("asangaon", 2);
+        clock.advance(Duration.ofMinutes(1));
+        assertThat(levelNow("kasara")).isEqualTo(2);
+        assertThat(levelNow("karjat")).isZero();
+    }
+
+    @Test
     void waterBesideTheTracksHoldsNoTrains() {
         confirmed("sion", 1);
         assertThat(water.on("central").spots()).hasSize(1);
@@ -88,8 +102,12 @@ class WaterTest extends IntegrationTest {
     }
 
     private int levelNow() {
-        return jdbc.sql("select coalesce((select level from water_before('central', 'dadar', ?)), 0)")
-                .param(java.sql.Timestamp.from(clock.instant())).query(Integer.class).single();
+        return levelNow("dadar");
+    }
+
+    private int levelNow(String station) {
+        return jdbc.sql("select coalesce((select level from water_before('central', ?, ?)), 0)")
+                .params(station, java.sql.Timestamp.from(clock.instant())).query(Integer.class).single();
     }
 
     private ReportView confirmed(String station, int level) {

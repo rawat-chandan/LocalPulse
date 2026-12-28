@@ -1,34 +1,60 @@
 import { useEffect, useState } from 'react';
-import { api, type Queue } from '../shared/api';
-import { ago } from '../shared/text';
+import { api, kmBetween, type Located, type Position, type Queue, type Station } from '../shared/api';
+import { NO_LOCATION, ago } from '../shared/text';
 
 const WAITS = ['Under 5 min', '5 to 10 min', '10 to 20 min', 'Over 20 min'];
 
-type Props = { stationId: string; stationName: string; revision: number; onReading: (level: number) => Promise<void> };
+/** The server allows this much. Here it only saves people from answering for nothing. */
+const NEAR_KM = 1;
 
-export function QueueCard({ stationId, stationName, revision, onReading }: Props) {
-  const [loaded, setLoaded] = useState<{ stationId: string; queue: Queue } | null>(null);
+type Props = {
+  station: Station;
+  revision: number;
+  signedIn: boolean;
+  onSignIn: () => void;
+  onLocate: () => Promise<Located>;
+  onReading: (level: number, where: Position) => Promise<void>;
+};
+
+export function QueueCard({ station, revision, signedIn, onSignIn, onLocate, onReading }: Props) {
+  const [queue, setQueue] = useState<Queue | null>(null);
   const [busy, setBusy] = useState(false);
+  const [where, setWhere] = useState<Position | null>(null);
+  const [problem, setProblem] = useState('');
 
   useEffect(() => {
     let current = true;
-    api.queue(stationId).then((queue) => current && setLoaded({ stationId, queue })).catch(() => current && setLoaded(null));
+    api.queue(station.id).then((next) => current && setQueue(next)).catch(() => current && setQueue(null));
     return () => { current = false; };
-  }, [stationId, revision]);
+  }, [station.id, revision]);
 
-  // Never shows the queue of the station picked before.
-  const queue = loaded?.stationId === stationId ? loaded.queue : null;
   const level = queue?.level ? Math.round(queue.level) : 0;
 
-  const say = async (value: number) => {
+  const start = async () => {
+    if (!signedIn) return onSignIn();
     setBusy(true);
-    await onReading(value);
+    const found = await onLocate();
     setBusy(false);
+    if ('problem' in found) return setProblem(NO_LOCATION[found.problem]);
+    const km = kmBetween(found.position, station);
+    if (km > NEAR_KM + Math.min(found.position.accuracyM, 200) / 1000) {
+      return setProblem(`You are about ${km < 10 ? km.toFixed(1) : Math.round(km)} km from ${station.name}. Only people at the station can report its queue.`);
+    }
+    setProblem('');
+    setWhere(found.position);
+  };
+
+  const say = async (value: number) => {
+    if (!where) return;
+    setBusy(true);
+    await onReading(value, where);
+    setBusy(false);
+    setWhere(null);
   };
 
   return (
     <section className="panel" aria-label="Ticket queue">
-      <h2>Ticket queue at {stationName}</h2>
+      <h2>Ticket queue at {station.name}</h2>
       {queue && level > 0 ? (
         <div className={`wait level-${level}`}>
           <strong>{WAITS[level - 1]}</strong>
@@ -38,10 +64,21 @@ export function QueueCard({ stationId, stationName, revision, onReading }: Props
         <p className="meta">Nobody has reported the queue in the last 45 minutes.</p>
       )}
       {queue?.reliable && level >= 3 && <p className="warning">Long wait. You can buy a ticket in the RailOne app instead.</p>}
-      <p>In the queue now? How long is the wait?</p>
-      <div className="levels">
-        {WAITS.map((name, index) => <button key={name} disabled={busy} onClick={() => say(index + 1)}>{name}</button>)}
-      </div>
+      {where ? (
+        <>
+          <p>You are at the station. How long is the wait?</p>
+          <div className="levels">
+            {WAITS.map((name, index) => <button key={name} disabled={busy} onClick={() => say(index + 1)}>{name}</button>)}
+          </div>
+        </>
+      ) : (
+        <>
+          <button className="primary" disabled={busy} onClick={start}>{busy ? 'Checking your location' : problem ? 'Try again' : 'I am in the queue now'}</button>
+          {problem
+            ? <p className="warning" role="alert">{problem}</p>
+            : <p className="hint">You are asked for your location first, to check that you are at the station. It is not saved.</p>}
+        </>
+      )}
     </section>
   );
 }
