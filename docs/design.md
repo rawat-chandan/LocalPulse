@@ -185,6 +185,10 @@ it from `GET /api/stations/{id}/delays?line=` and keeps the answer in Redis for 
 rain, quieter Sundays, incidents. On made-up days it had not seen, it is off by 2.1 minutes on average, and assuming the
 usual delay is off by 2.45. That shows the pipeline works. It says nothing about real trains, and the app says so.
 
+**The first model is a file in the repository** (`ml/localpulse_ml/first_model`). Small free servers can take very long to
+train, and the made-up data never changes by itself, so building and starting only load the file. A test trains the model
+again and fails if the file is out of date. Then run `python -m localpulse_ml.training` in `ml/` and commit the result.
+
 | Choice | Why |
 | --- | --- |
 | Separate Python service | The ML libraries are in Python, and a crash or slow start there cannot take the app down |

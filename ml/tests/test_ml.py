@@ -60,15 +60,31 @@ def test_saved_model_predicts_the_same(model, tmp_path):
     assert loaded.predict([QUIET])[0].minutes == pytest.approx(model.predict([QUIET])[0].minutes)
 
 
-def test_a_model_with_other_inputs_is_replaced(model, tmp_path, monkeypatch):
+def test_a_model_with_other_inputs_is_not_used(model, tmp_path):
     model.save(tmp_path)
     saved = (tmp_path / "model.json").read_text()
     (tmp_path / "model.json").write_text(saved.replace("rain_mm", "old_input"))
     with pytest.raises(ValueError):
         DelayModel.load(tmp_path)
-    monkeypatch.setattr(training, "synthetic", lambda: synthetic(days=20, trains_per_day=50))
-    assert training.load_or_start(tmp_path).report.source == "synthetic"
-    assert DelayModel.load(tmp_path)
+    assert training.load(tmp_path).report.source == "synthetic"
+
+
+def test_the_first_model_is_up_to_date(model, tmp_path):
+    """If this fails, run `python -m localpulse_ml.training` and commit the file."""
+    first = training.load(tmp_path)
+    assert first.report.model_error == pytest.approx(model.report.model_error, abs=0.02)
+    assert first.report.train_rows == model.report.train_rows
+    moments = [replace(QUIET, minute=minute, rain_mm=rain) for minute in (540, 780, 1100) for rain in (0.0, 20.0)]
+    expected = [item.minutes for item in model.predict(moments)]
+    assert [item.minutes for item in first.predict(moments)] == pytest.approx(expected, abs=0.3)
+
+
+def test_starting_never_trains(tmp_path, monkeypatch):
+    def fail(*_):
+        raise AssertionError("trained at start")
+
+    monkeypatch.setattr(training, "train", fail)
+    assert training.load(tmp_path)
 
 
 def test_retraining_waits_for_enough_real_data(tmp_path):

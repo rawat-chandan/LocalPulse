@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from .features import Moment
 from .model import DelayModel
-from .training import load_or_start, model_folder, nightly
+from .training import load, model_folder, nightly
 from .weather import MUMBAI, CurrentRain
 
 RETRAIN_HOUR = 3
@@ -77,7 +77,7 @@ def _retrain_every_night(state: State, database_url: str) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    state = State(load_or_start(model_folder()))
+    state = State(load(model_folder()))
     app.state.ml = state
     state.rain.get()
     database_url = os.environ.get("TRAINING_DATABASE_URL")
