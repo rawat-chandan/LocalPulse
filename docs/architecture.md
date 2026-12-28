@@ -318,6 +318,7 @@ SOS alerts, private chats and your profile are never kept for offline use.
 | --- | --- | --- | --- |
 | Demo, on your computer | `docker compose up --build` | Any number, code on screen | Sample reports |
 | Showcase, public | `docker compose -f compose.showcase.yml up -d --build` | Guests only | Sample reports, reset every 2 hours |
+| Showcase on Render | `render.yaml`, see [hosting.md](hosting.md) | Guests only | Sample reports, also reset at every start |
 | Real | Your own settings and an SMS provider | Phone and SMS | Real |
 
 In the image, the web files are inside the Java app, so one address serves the pages and the API. [hosting.md](hosting.md)
