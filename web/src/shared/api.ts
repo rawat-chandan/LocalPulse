@@ -140,6 +140,8 @@ export type LineWater = {
 };
 export type BadgeId = 'FIRST_RIGHT' | 'FIVE_IN_A_ROW' | 'FAKE_SPOTTER' | 'LINE_REGULAR' | 'TEN_RIGHT' | 'FIFTY_RIGHT';
 export type BadgeProgress = { badge: BadgeId; have: number; needed: number; earned: boolean };
+/** `name` is null when they picked none. */
+export type ReporterCard = { name: string | null; level: 'NEW' | 'TRUSTED' | 'MODERATOR'; badges: BadgeId[] };
 export type Leaderboard = {
   days: number;
   rows: { rank: number; nickname: string; points: number; right: number; wrong: number; mine: boolean }[];
@@ -243,6 +245,7 @@ export const api = {
   water: (line: string) => call<LineWater>(`/api/lines/${line}/water`),
   reports: (line: string, station: string) => call<Report[]>(`/api/reports?line=${line}&station=${station}`),
   lineReports: (line: string) => call<Report[]>(`/api/reports?line=${line}`),
+  reporter: (id: string) => call<ReporterCard>(`/api/reports/${id}/reporter`),
   why: (id: string) => call<Explanation>(`/api/reports/${id}/why`),
   draft: (text: string) => call<SpokenReport>('/api/reports/draft', { text }),
   submit: (body: object) => call<Report>('/api/reports', body),

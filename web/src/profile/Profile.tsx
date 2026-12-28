@@ -45,7 +45,9 @@ export function Profile({ me, stations, revision, act, onSignIn, onSignOut }: Pr
           <Dial score={me.trustScore} />
           <h3>{name}</h3>
           <p>{meaning}</p>
-          <p className="meta">{me.nickname ? 'Others see this name on the leaderboard.' : 'Only you see this account name.'} Your reports never show who you are.</p>
+          <p className="meta">{me.nickname
+            ? 'Others see this name on the leaderboard, and with your trust level and badges on your reports.'
+            : 'Only you see this account name. On your reports, others see "A commuter", your trust level and your badges.'}</p>
           <button className="link" onClick={onSignOut}>Sign out</button>
         </section>
       ) : (

@@ -3,12 +3,16 @@ package com.localpulse.community;
 import java.util.List;
 import java.util.UUID;
 
+import com.localpulse.common.ApiException;
+import com.localpulse.report.ReportService;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,9 +21,11 @@ import org.springframework.web.bind.annotation.RestController;
 class CommunityController {
 
     private final CommunityService community;
+    private final ReportService reports;
 
-    CommunityController(CommunityService community) {
+    CommunityController(CommunityService community, ReportService reports) {
         this.community = community;
+        this.reports = reports;
     }
 
     /** @param nickname null leaves the leaderboard */
@@ -30,6 +36,12 @@ class CommunityController {
     @GetMapping("/api/me/badges")
     List<CommunityService.Progress> badges(@AuthenticationPrincipal Jwt jwt) {
         return community.badges(userId(jwt));
+    }
+
+    /** The small card behind the trust bar of a report. */
+    @GetMapping("/api/reports/{id}/reporter")
+    CommunityService.Card reporter(@PathVariable UUID id) {
+        return community.card(reports.author(id).orElseThrow(() -> ApiException.notFound("Nothing to show here.")));
     }
 
     @GetMapping("/api/leaderboard")

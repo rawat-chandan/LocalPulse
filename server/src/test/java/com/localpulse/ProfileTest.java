@@ -9,8 +9,10 @@ import java.util.List;
 import java.util.UUID;
 
 import com.localpulse.auth.Role;
+import com.localpulse.auth.TokenService;
 import com.localpulse.common.ReportType;
 import com.localpulse.common.Stance;
+import com.localpulse.community.CommunityService;
 import com.localpulse.report.NewReport;
 import com.localpulse.report.ReportService;
 import com.localpulse.report.ReportStatus;
@@ -26,6 +28,10 @@ class ProfileTest extends IntegrationTest {
 
     @Autowired
     ReportService reports;
+    @Autowired
+    CommunityService community;
+    @Autowired
+    TokenService tokens;
     @Autowired
     TrustService trust;
     @Autowired
@@ -64,6 +70,48 @@ class ProfileTest extends IntegrationTest {
         clock.advance(Duration.ofDays(2));
         assertThat(reports.by(user)).hasSize(2)
                 .allSatisfy(report -> assertThat(report.own().canEdit() || report.own().canDelete()).isFalse());
+    }
+
+    @Test
+    void theCardHasNameLevelAndBadgesAndNothingElse() throws Exception {
+        UUID author = trustedUser();
+        String id = report(author, 1).id().toString();
+        String unnamed = card(id);
+        assertThat(unnamed).isEqualTo("{\"name\":null,\"level\":\"TRUSTED\",\"badges\":[]}");
+
+        community.setNickname(author, "Asha");
+        settle(reports.by(author).getFirst(), Stance.CONFIRM);
+        assertThat(card(id)).isEqualTo("{\"name\":\"Asha\",\"level\":\"TRUSTED\",\"badges\":[\"FIRST_RIGHT\"]}");
+    }
+
+    @Test
+    void noCardWithoutAnAccountOrForReportsNobodyCanSee() throws Exception {
+        ReportView open = report(newUser(), 1);
+        mvc.perform(get("/api/reports/" + open.id() + "/reporter")).andExpect(status().isUnauthorized());
+
+        ReportView hidden = reports.submit(newUser(), new NewReport(ReportType.PLATFORM_ISSUE, "western", "dadar", null,
+                2, null, null, null));
+        assertThat(reports.author(hidden.id())).isEmpty();
+        assertThat(reports.author(open.id())).isPresent();
+        clock.advance(Duration.ofDays(2));
+        assertThat(reports.author(open.id())).as("closed reports name nobody").isEmpty();
+    }
+
+    @Test
+    void theFeedDoesNotSayWhoReported() throws Exception {
+        UUID author = newUser();
+        community.setNickname(author, "Asha");
+        report(author, 1);
+        String feed = mvc.perform(get("/api/reports?line=western&station=dadar")).andReturn().getResponse()
+                .getContentAsString();
+        assertThat(feed).contains("PLATFORM_ISSUE").doesNotContain("Asha", author.toString(), "commuter-", "\"lat");
+    }
+
+    private String card(String reportId) throws Exception {
+        return mvc.perform(get("/api/reports/" + reportId + "/reporter")
+                        .header("Authorization", "Bearer " + tokens.issue(users.findById(newUser()).orElseThrow())))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
     }
 
     @Test

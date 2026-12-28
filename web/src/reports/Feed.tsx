@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { Report, Stance, Station } from '../shared/api';
+import { session, type Report, type Stance, type Station } from '../shared/api';
+import { Reporter } from '../community/Reporter';
 import { Icon, TYPE_ICON } from '../shared/icons';
 import { useSavedAt } from '../offline/status';
 import { NOT_COUNTED, STATUS, ago, title } from '../shared/text';
@@ -67,6 +68,7 @@ function Card({ report, place, onVote, onEdit, onDelete }: { report: Report; pla
         <span className="track" aria-hidden="true"><i style={{ width: `${report.credibility}%` }} /></span>
         <span className="why-link">{open ? 'Hide' : 'Why?'}</span>
       </button>
+      {open && !report.own && session.get() && <Reporter reportId={report.id} />}
       {open && <Why report={report} />}
       {report.own ? <OwnActions report={report} onEdit={onEdit} onDelete={onDelete} /> : <div className="votes">
         <button disabled={busy} className="yes" aria-pressed={report.mine?.stance === 'CONFIRM'} onClick={() => vote('CONFIRM')}>

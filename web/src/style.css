@@ -167,6 +167,10 @@ main { margin-top: 12px; }
 .score { display: grid; justify-items: center; gap: 4px; text-align: center; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px 16px; }
 .score h2 { margin: 0; font-size: 1.35rem; }
 .score h3 { margin: 0; }
+.reporter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; background: var(--bg); border-radius: 8px; line-height: 1.25; }
+.reporter small, .reporter b { display: block; }
+.reporter small { color: var(--muted); }
+.reporter ul { display: flex; flex-wrap: wrap; gap: 4px 12px; width: 100%; font-size: 0.85rem; }
 .history small { display: block; color: var(--muted); }
 .history li > :last-child { flex: none; max-width: 40%; text-align: right; font-weight: 600; }
 .history .up { color: var(--good); }
