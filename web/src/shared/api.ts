@@ -177,6 +177,21 @@ export class ApiError extends Error {
   }
 }
 
+let guests = false;
+let renewing: Promise<boolean> | null = null;
+
+/**
+ * The public demo deletes its accounts every two hours and whenever the server starts. A guest never typed anything to
+ * sign in, so a new account is made for them without a question. Requests that fail together share one.
+ */
+function renewGuest(used: string): Promise<boolean> {
+  if (session.get() !== used) return Promise.resolve(session.get() !== null);
+  renewing ??= call<{ token: string }>('/api/auth/guest', {})
+    .then(({ token }) => { session.set(token); return true; }, () => false)
+    .finally(() => { renewing = null; });
+  return renewing;
+}
+
 async function call<T>(path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};
   const token = session.get();
@@ -193,7 +208,9 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
   });
   sawAnswer(response);
   if (!response.ok) {
-    if (response.status === 401) session.clear();
+    if (response.status === 401 && guests && headers.Authorization && await renewGuest(token!)) return call(path, body);
+    // Another request may have signed in again meanwhile. That session is good.
+    if (response.status === 401 && session.get() === token) session.clear();
     const problem = await response.json().catch(() => null);
     throw new ApiError(
       response.status,
@@ -205,7 +222,11 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 }
 
 export const api = {
-  config: () => call<{ demo: boolean; guests: boolean }>('/api/config'),
+  config: async () => {
+    const config = await call<{ demo: boolean; guests: boolean }>('/api/config');
+    guests = config.guests;
+    return config;
+  },
   lines: () => call<Line[]>('/api/lines'),
   departures: (line: string, station: string) => call<Departure[]>(`/api/stations/${station}/departures?line=${line}`),
   lastTrains: (line: string, station: string) => call<Departure[]>(`/api/stations/${station}/last-trains?line=${line}`),
