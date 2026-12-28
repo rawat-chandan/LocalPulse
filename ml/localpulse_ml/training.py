@@ -1,6 +1,7 @@
 """Picks the data, trains, and only replaces the running model when the new one has earned it.
 
-Run `python -m localpulse_ml.training` for the first model.
+The first model is in the repository, so starting never trains. After changing the inputs, the made-up data or the
+settings, run `python -m localpulse_ml.training` and commit the new file.
 """
 
 import logging
@@ -10,6 +11,7 @@ from pathlib import Path
 from .data import Observation, real, synthetic
 from .model import DelayModel, train
 
+FIRST_MODEL = Path(__file__).parent / "first_model"
 MIN_ROWS = 2_000
 MIN_DAYS = 30
 
@@ -38,19 +40,13 @@ def retrain(observations: list[Observation], folder: Path) -> DelayModel | None:
     return model
 
 
-def load_or_start(folder: Path) -> DelayModel:
-    """The saved model, or a fresh one from made-up data when there is none that fits this version."""
+def load(folder: Path) -> DelayModel:
+    """The retrained model, or the first one when there is none that fits this version."""
     try:
         return DelayModel.load(folder)
     except (OSError, ValueError, KeyError, TypeError) as error:
-        log.warning("starting with a new model: %s", error)
-        return start(folder)
-
-
-def start(folder: Path) -> DelayModel:
-    model = train(synthetic(), "synthetic")
-    model.save(folder)
-    return model
+        log.warning("using the first model: %s", error)
+        return DelayModel.load(FIRST_MODEL)
 
 
 def nightly(database_url: str) -> DelayModel | None:
@@ -58,4 +54,6 @@ def nightly(database_url: str) -> DelayModel | None:
 
 
 if __name__ == "__main__":
-    print(start(model_folder()).report)
+    first = train(synthetic(), "synthetic")
+    first.save(FIRST_MODEL)
+    print(first.report)
