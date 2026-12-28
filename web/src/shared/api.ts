@@ -140,6 +140,17 @@ export type LineWater = {
 };
 export type BadgeId = 'FIRST_RIGHT' | 'FIVE_IN_A_ROW' | 'FAKE_SPOTTER' | 'LINE_REGULAR' | 'TEN_RIGHT' | 'FIFTY_RIGHT';
 export type BadgeProgress = { badge: BadgeId; have: number; needed: number; earned: boolean };
+export type Activity = {
+  since: string;
+  reports: number;
+  confirmed: number;
+  answers: number;
+  coachUpdates: number;
+  queueUpdates: number;
+  lostPosts: number;
+  sosAnswers: number;
+  places: { stationId: string; reports: number }[];
+};
 /** `name` is null when they picked none. */
 export type ReporterCard = { name: string | null; level: 'NEW' | 'TRUSTED' | 'MODERATOR'; badges: BadgeId[] };
 export type Leaderboard = {
@@ -268,6 +279,7 @@ export const api = {
   guest: () => call<{ token: string }>('/api/auth/guest', {}),
   verifyOtp: (phone: string, code: string) => call<{ token: string }>('/api/auth/verify', { phone, code }),
   myReports: () => call<Report[]>('/api/me/reports'),
+  activity: () => call<Activity>('/api/me/activity'),
   badges: () => call<BadgeProgress[]>('/api/me/badges'),
   leaderboard: () => call<Leaderboard>('/api/leaderboard'),
   setNickname: (nickname: string | null) => call<Leaderboard>('/api/me/nickname', { nickname }),
