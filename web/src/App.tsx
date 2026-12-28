@@ -312,10 +312,10 @@ export function App() {
               revision={revision}
               picked={train}
               onPick={setTrain}
-              onReading={(serviceId, coach, level) => act(async () => {
+              onReading={(serviceId, coach, inCoach, level) => act(async () => {
                 const found = await whereAmI();
                 if ('problem' in found) return NO_LOCATION[found.problem];
-                await api.addCrowd({ serviceId, stationId, coach, level, position: found.position });
+                await api.addCrowd({ serviceId, stationId, coach, inCoach, level, position: found.position });
                 return `Thanks. Coach ${coach} updated.`;
               })}
             />

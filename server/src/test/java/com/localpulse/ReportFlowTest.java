@@ -219,6 +219,23 @@ class ReportFlowTest extends IntegrationTest {
     }
 
     @Test
+    void onlyTheOwnCoachAndItsNeighboursCanBeReported() {
+        String train = trainDue(0);
+        UUID user = trustedUser();
+        for (int coach = 4; coach <= 6; coach++) {
+            crowd.add(user, new NewReading(train, "dadar", coach, 2, at("dadar"), 5));
+        }
+        assertThatThrownBy(() -> crowd.add(user, new NewReading(train, "dadar", 7, 2, at("dadar"), 5)))
+                .hasMessageContaining("your own coach");
+        assertThatThrownBy(() -> crowd.add(user, new NewReading(train, "dadar", 9, 2, at("dadar"), 9)))
+                .hasMessageContaining("in coach 5");
+        clock.advance(Duration.ofMinutes(11));
+        crowd.add(user, new NewReading(train, "dadar", 9, 2, at("dadar"), 9));
+        assertThatThrownBy(() -> crowd.add(trustedUser(), new NewReading(train, "dadar", 12, 2, at("dadar"), 13)))
+                .hasMessageContaining("12 coaches");
+    }
+
+    @Test
     void trainThatIsNotDueYetCannotBeMissing() {
         ReportView early = neverCame(trustedUser(), trainDue(5), at("dadar"));
         assertThat(early.scheduleCheck()).isEqualTo(ScheduleCheck.Result.CONTRADICTED);
@@ -317,7 +334,7 @@ class ReportFlowTest extends IntegrationTest {
 
         UUID regular = trustedUser();
         crowd.add(regular, new NewReading(train, "dadar", 5, 4, at("dadar")));
-        crowd.add(regular, new NewReading(train, "dadar", 6, 2, at("dadar")));
+        crowd.add(regular, new NewReading(train, "dadar", 6, 2, at("dadar"), 5));
         CrowdService.TrainCrowd result = crowd.crowd(train);
         assertThat(result.coaches().get(4).level()).isGreaterThan(3);
         assertThat(result.emptiest()).isEqualTo(6);

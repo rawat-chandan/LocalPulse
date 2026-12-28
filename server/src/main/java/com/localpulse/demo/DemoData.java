@@ -110,8 +110,10 @@ class DemoData {
                 .forEach(train -> {
                     int[] levels = {4, 3, 2, 3, 4, 4, 3, 2, 3, 2, 3, 1};
                     for (int coach = 1; coach <= levels.length; coach++) {
-                        crowd.add(dadarRegulars.get(coach % 4),
-                                new NewReading(train.serviceId(), "dadar", coach, levels[coach - 1], at(dadar)));
+                        // Four people, in coaches 2, 5, 8 and 11.
+                        int group = (coach - 1) / 3;
+                        crowd.add(dadarRegulars.get(group), new NewReading(train.serviceId(), "dadar", coach,
+                                levels[coach - 1], at(dadar), group * 3 + 2));
                     }
                 });
     }

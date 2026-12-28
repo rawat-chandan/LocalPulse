@@ -18,7 +18,7 @@ type Props = {
   revision: number;
   picked: string | undefined;
   onPick: (serviceId: string) => void;
-  onReading: (serviceId: string, coach: number, level: number) => void;
+  onReading: (serviceId: string, coach: number, inCoach: number, level: number) => void;
 };
 
 const KIND = { GENERAL: '', LADIES: 'Ladies', FIRST: 'First' };
@@ -38,6 +38,8 @@ export function Trains({ lineId, stations, stationId, departures, forecasts, rev
   const [saved, setSaved] = useState(() => localStorage.getItem(DESTINATION) ?? '');
   const [acOnly, setAcOnly] = useState(false);
   const [coach, setCoach] = useState<number | null>(null);
+  /** The coach this person says they are in, and on which train. */
+  const [seat, setSeat] = useState<{ serviceId: string; coach: number } | null>(null);
   const next = departures.find((train) => train.minute >= mumbaiMinute()) ?? departures.at(-1);
   const serviceId = departures.some((train) => train.serviceId === picked) ? picked : next?.serviceId;
 
@@ -72,6 +74,8 @@ export function Trains({ lineId, stations, stationId, departures, forecasts, rev
   if (!serviceId) return <p className="empty">No more trains today in the sample timetable.</p>;
 
   const train = departures.find((item) => item.serviceId === serviceId);
+  const inCoach = seat?.serviceId === serviceId ? seat.coach : null;
+  const inSight = [inCoach! - 1, inCoach!, inCoach! + 1].filter((position) => position >= 1 && position <= (crowd?.coaches.length ?? 0));
   const selected = crowd?.coaches.find((item) => item.position === coach);
   return (
     <>
@@ -137,12 +141,26 @@ export function Trains({ lineId, stations, stationId, departures, forecasts, rev
           {selected ? (
             <div className="reading">
               <p><b>Coach {selected.position}{KIND[selected.kind] && `, ${KIND[selected.kind]}`}.</b> {describe(selected)}. {selected.readings} recent {selected.readings === 1 ? 'reading' : 'readings'}.</p>
-              <p>How full is it now?</p>
-              <div className="levels">
-                {LEVELS.map((name, index) => (
-                  <button key={name} onClick={() => onReading(serviceId, selected.position, index + 1)}>{name}</button>
-                ))}
-              </div>
+              {inCoach === null ? (
+                <>
+                  <button className="primary" onClick={() => setSeat({ serviceId, coach: selected.position })}>I am in coach {selected.position}</button>
+                  <p className="hint">Only people in the train can say how full it is: for their own coach and the one on each side.</p>
+                </>
+              ) : (
+                <>
+                  {inSight.includes(selected.position) ? (
+                    <>
+                      <p>How full is coach {selected.position} now?</p>
+                      <div className="levels">
+                        {LEVELS.map((name, index) => (
+                          <button key={name} onClick={() => onReading(serviceId, selected.position, inCoach, index + 1)}>{name}</button>
+                        ))}
+                      </div>
+                    </>
+                  ) : <p className="warning">You cannot see this coach from yours.</p>}
+                  <p className="hint">You are in coach {inCoach}, so you can report {inSight.slice(0, -1).join(', ')} and {inSight.at(-1)}. <button className="link" onClick={() => setSeat(null)}>Change my coach</button></p>
+                </>
+              )}
             </div>
           ) : (
             <p className="hint">Tap a coach to see details or report how full it is.</p>

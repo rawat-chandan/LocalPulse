@@ -40,6 +40,8 @@ public class CrowdService {
     public record TrainCrowd(String serviceId, String destination, List<CoachCrowd> coaches, Integer emptiest) {
     }
 
+    private static final Duration STAYS_IN_COACH = Duration.ofMinutes(10);
+
     private final JdbcClient jdbc;
     private final NetworkService network;
     private final AccountService accounts;
@@ -65,9 +67,10 @@ public class CrowdService {
     public TrainCrowd add(UUID userId, NewReading input) {
         limiter.check("crowd:" + userId, 20, Duration.ofMinutes(10));
         NetworkService.Train train = network.train(input.serviceId());
-        if (input.coach() > train.cars()) {
+        if (input.coach() > train.cars() || input.inCoach() > train.cars()) {
             throw ApiException.badRequest("This train has " + train.cars() + " coaches.");
         }
+        requireInSight(userId, train, input);
         int due = network.dueMinute(train.id(), input.stationId())
                 .orElseThrow(() -> ApiException.badRequest("That train does not stop at this station."));
         int late = LocalTime.now(clock).toSecondOfDay() / 60 - due;
@@ -82,15 +85,35 @@ public class CrowdService {
         Trust score = trust.of(userId, accounts.get(userId).getRole());
         jdbc.sql("""
                 insert into crowd_reading
-                    (id, user_id, service_id, service_date, station_id, coach, level, weight, established, created_at)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    (id, user_id, service_id, service_date, station_id, coach, in_coach, level, weight, established,
+                     created_at)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """)
                 .params(UUID.randomUUID(), userId, train.id(), LocalDate.now(clock), input.stationId(), input.coach(),
-                        input.level(), score.weight(), score.established(), Timestamp.from(clock.instant()))
+                        input.inCoach(), input.level(), score.weight(), score.established(), Timestamp.from(clock.instant()))
                 .update();
         events.publishEvent(new TrainSeen(train.id(), input.stationId()));
         events.publishEvent(new LiveEvent(train.lineId(), "crowd"));
         return crowd(train.id());
+    }
+
+    /** A person sees their own coach and a bit of the next one on each side. For the rest they would be guessing. */
+    private void requireInSight(UUID userId, NetworkService.Train train, NewReading input) {
+        // Otherwise somebody could say they are in another coach each time, and so report the whole train.
+        int inCoach = jdbc.sql("""
+                select in_coach from crowd_reading
+                where user_id = ? and service_id = ? and created_at > ? and in_coach is not null
+                order by created_at desc limit 1
+                """)
+                .params(userId, train.id(), Timestamp.from(clock.instant().minus(STAYS_IN_COACH)))
+                .query(Integer.class).optional().orElse(input.inCoach());
+        if (inCoach != input.inCoach()) {
+            throw ApiException.badRequest("You said that you are in coach " + inCoach
+                    + ". You can pick another one 10 minutes after your last report.");
+        }
+        if (Math.abs(input.coach() - inCoach) > 1) {
+            throw ApiException.badRequest("You can only report your own coach and the one on each side of it.");
+        }
     }
 
     private record Reading(int coach, LevelMeter.Reading said) {
