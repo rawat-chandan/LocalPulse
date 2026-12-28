@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { API, ApiError, api, locate, session, type Departure, type Forecasts, type Line, type LineWater, type Me, type Position, type Report, type SosAlert, type Station } from './shared/api';
+import { API, ApiError, api, askLocation, kmBetween, locate, session, type Departure, type Forecasts, type Line, type LineWater, type Located, type Me, type Position, type Report, type SosAlert } from './shared/api';
 import { ReservedCoaches } from './boarding/ReservedCoaches';
 import { Board } from './network/Board';
 import { Feed } from './reports/Feed';
@@ -19,7 +19,7 @@ import { PlatformAlert } from './platform/PlatformAlert';
 import { QueueCard } from './queue/QueueCard';
 import { LastTrainBanner, LastTrains } from './lasttrain/LastTrains';
 import { useLastTrain } from './lasttrain/reminder';
-import { NOT_COUNTED } from './shared/text';
+import { NOT_COUNTED, NO_LOCATION } from './shared/text';
 
 const TABS = [['reports', 'Updates', 'pulse'], ['trains', 'Trains', 'train'], ['station', 'Station', 'sign'], ['lost', 'Lost', 'bag'], ['trust', 'Trust', 'shield']] as const;
 
@@ -160,8 +160,12 @@ export function App() {
     return () => clearTimeout(timer);
   }, [message]);
 
-  const position = async (): Promise<Position | null> =>
-    demo && atStation && station ? { lat: station.lat, lon: station.lon, accuracyM: 20 } : locate();
+  const whereAmI = async (): Promise<Located> =>
+    demo && atStation && station ? { position: { lat: station.lat, lon: station.lon, accuracyM: 20 } } : askLocation();
+  const position = async (): Promise<Position | null> => {
+    const found = await whereAmI();
+    return 'position' in found ? found.position : null;
+  };
 
   const pickLine = (id: string) => {
     if (id === lineId) return;
@@ -180,12 +184,10 @@ export function App() {
   const findNearest = async () => {
     const here = await locate();
     if (!here) return setMessage('Turn on your location to find the nearest station.');
-    // One degree of longitude is shorter than one of latitude, by cos(19°) in Mumbai.
-    const distance = (item: Station) => Math.hypot(item.lat - here.lat, (item.lon - here.lon) * 0.945) * 111;
     const onThisLine = (item: Line) => (item.id === lineId ? 0 : 1);
     const [found] = [...lines]
       .sort((a, b) => onThisLine(a) - onThisLine(b))
-      .flatMap((item) => item.stations.map((stop) => ({ line: item, stop, km: distance(stop) })))
+      .flatMap((item) => item.stations.map((stop) => ({ line: item, stop, km: kmBetween(stop, here) })))
       .sort((a, b) => a.km - b.km);
     if (!found || found.km > 50) return setMessage('You are too far from the Mumbai network.');
     pickLine(found.line.id);
@@ -305,9 +307,9 @@ export function App() {
               picked={train}
               onPick={setTrain}
               onReading={(serviceId, coach, level) => act(async () => {
-                const where = await position();
-                if (!where) return 'Turn on your location to report the crowd.';
-                await api.addCrowd({ serviceId, stationId, coach, level, position: where });
+                const found = await whereAmI();
+                if ('problem' in found) return NO_LOCATION[found.problem];
+                await api.addCrowd({ serviceId, stationId, coach, level, position: found.position });
                 return `Thanks. Coach ${coach} updated.`;
               })}
             />
@@ -315,12 +317,13 @@ export function App() {
           {tab === 'station' && line && station && (
             <>
               <QueueCard
-                stationId={stationId}
-                stationName={station.name}
+                key={stationId}
+                station={station}
                 revision={revision}
-                onReading={(level) => act(async () => {
-                  const where = await position();
-                  if (!where) return 'Turn on your location to report the queue.';
+                signedIn={signedIn}
+                onSignIn={() => setDialog('sign-in')}
+                onLocate={whereAmI}
+                onReading={(level, where) => act(async () => {
                   await api.addQueue(stationId, level, where);
                   return 'Thanks. Queue updated.';
                 })}

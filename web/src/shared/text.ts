@@ -41,6 +41,11 @@ export const NOT_COUNTED: Record<LocationResult, string> = {
   IMPOSSIBLE_TRAVEL: 'Saved, but it does not count because you were far away a moment ago.',
 };
 
+export const NO_LOCATION = {
+  DENIED: 'Your location is blocked. It is needed to check that you are really at the station, so nobody can send false reports from home. Allow location for this site in your browser settings, then try again.',
+  NOT_FOUND: 'Your phone could not find your location. It is needed to check that you are really at the station. Turn on GPS and try again.',
+};
+
 export function clock(minute: number) {
   const hour = Math.floor(minute / 60) % 24;
   return `${hour % 12 || 12}:${String(minute % 60).padStart(2, '0')} ${hour < 12 ? 'am' : 'pm'}`;

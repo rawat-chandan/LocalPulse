@@ -268,14 +268,26 @@ export const api = {
   me: () => call<Me>('/api/me'),
 };
 
-/** Resolves to null when the user says no or the phone cannot tell. The server then does not count the report. */
-export function locate(): Promise<Position | null> {
+export type Located = { position: Position } | { problem: 'DENIED' | 'NOT_FOUND' };
+
+/** Asks for the location. The browser shows its question the first time. */
+export function askLocation(): Promise<Located> {
   return new Promise((resolve) => {
-    if (!navigator.geolocation) return resolve(null);
+    if (!navigator.geolocation) return resolve({ problem: 'NOT_FOUND' });
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => resolve({ lat: coords.latitude, lon: coords.longitude, accuracyM: coords.accuracy }),
-      () => resolve(null),
+      ({ coords }) => resolve({ position: { lat: coords.latitude, lon: coords.longitude, accuracyM: coords.accuracy } }),
+      (error) => resolve({ problem: error.code === error.PERMISSION_DENIED ? 'DENIED' : 'NOT_FOUND' }),
       { enableHighAccuracy: true, timeout: 10_000, maximumAge: 30_000 },
     );
   });
 }
+
+/** Resolves to null when the user says no or the phone cannot tell. The server then does not count the report. */
+export async function locate(): Promise<Position | null> {
+  const found = await askLocation();
+  return 'position' in found ? found.position : null;
+}
+
+/** One degree of longitude is shorter than one of latitude, by cos(19°) in Mumbai. */
+export const kmBetween = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) =>
+  Math.hypot(a.lat - b.lat, (a.lon - b.lon) * 0.945) * 111;
