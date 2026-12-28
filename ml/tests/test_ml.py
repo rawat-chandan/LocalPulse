@@ -111,3 +111,8 @@ def test_api(model, tmp_path, monkeypatch):
         assert client.post("/predict", json={"trains": []}).json()["predictions"] == []
         assert client.post("/predict", json={"trains": [{**train_body, "line": "metro"}]}).status_code == 422
         assert client.get("/health").json() == {"status": "UP"}
+
+        monkeypatch.setenv("MODEL_KEY", "right")
+        assert client.post("/predict", json={"trains": []}).status_code == 401
+        assert client.post("/predict", json={"trains": []}, headers={"X-Model-Key": "wrong"}).status_code == 401
+        assert client.post("/predict", json={"trains": []}, headers={"X-Model-Key": "right"}).status_code == 200

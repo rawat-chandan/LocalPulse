@@ -341,3 +341,6 @@ legend { padding: 0; margin-bottom: 4px; }
 .board .to { display: flex; align-items: center; } .board .to span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .board .to i, .board .to em { flex: none; } .board .to em { margin-left: 0.5em; }
 .offline { display: grid; margin: 0 0 12px; padding: 10px 14px; background: var(--text); color: var(--bg); border-radius: 10px; font-size: 0.95rem; }
 span.chip { display: inline-flex; align-items: center; min-height: 44px; }
+[hidden] { display: none !important; }
+.waking { margin: 0 0 12px; padding: 10px 14px; background: color-mix(in srgb, var(--sign) 25%, var(--card)); border-radius: 10px; font-size: 0.95rem; animation: breathe 2s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: 0.7; } }

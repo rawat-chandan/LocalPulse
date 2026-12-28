@@ -1,14 +1,15 @@
-"""HTTP API used by the main app. Not meant to be reachable from the internet."""
+"""HTTP API used by the main app. Set MODEL_KEY when the host cannot keep it off the internet."""
 
 import logging
 import os
+import secrets
 import threading
 from contextlib import asynccontextmanager
 from dataclasses import asdict, replace
 from datetime import datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from .features import Moment
@@ -86,6 +87,12 @@ async def lifespan(app: FastAPI):
     state.stop.set()
 
 
+def check_key(x_model_key: Annotated[str, Header()] = "") -> None:
+    key = os.environ.get("MODEL_KEY", "")
+    if key and not secrets.compare_digest(x_model_key.encode(), key.encode()):
+        raise HTTPException(401, "wrong or missing key")
+
+
 app = FastAPI(title="LocalPulse delay model", lifespan=lifespan)
 
 
@@ -99,7 +106,7 @@ def model() -> dict:
     return asdict(app.state.ml.model.report)
 
 
-@app.post("/predict")
+@app.post("/predict", dependencies=[Depends(check_key)])
 def predict(request: Request) -> Response:
     state: State = app.state.ml
     current, rain = state.model, state.rain.get()

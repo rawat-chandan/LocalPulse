@@ -89,14 +89,14 @@ class DemoData {
         report(regulars(1).getFirst(), ReportType.PLATFORM_ISSUE, "central", network.station("ghatkopar"), 1,
                 "Very crowded near the metro stairs");
 
-        ranked("Demo Asha", 9, 0);
-        ranked("Demo Imran", 8, 1);
-        ranked("Demo Kavya", 5, 0);
-        ranked("Demo Joseph", 4, 1);
-
-        item(LostService.Kind.FOUND, LostService.Category.UMBRELLA, "western", "dadar", 4, "Black umbrella on the luggage rack");
-        item(LostService.Kind.LOST, LostService.Category.BAG, "western", "andheri", 7, "Blue lunch bag with a steel tiffin");
-        item(LostService.Kind.FOUND, LostService.Category.DOCUMENTS, "central", "thane", null, "College ID card");
+        // These outlast the reports, so they are still there when the app starts again a few hours later.
+        if (jdbc.sql("select count(*) from app_user where nickname = 'Demo Asha'").query(Integer.class).single() == 0) {
+            ranked("Demo Asha", 9, 0);
+            ranked("Demo Imran", 8, 1);
+            ranked("Demo Kavya", 5, 0);
+            ranked("Demo Joseph", 4, 1);
+            things();
+        }
 
         dadarRegulars.subList(0, 3).forEach(user -> queue.add(user, "dadar", new NewQueueReading(3, at(dadar))));
 
@@ -114,6 +114,12 @@ class DemoData {
                                 new NewReading(train.serviceId(), "dadar", coach, levels[coach - 1], at(dadar)));
                     }
                 });
+    }
+
+    private void things() {
+        item(LostService.Kind.FOUND, LostService.Category.UMBRELLA, "western", "dadar", 4, "Black umbrella on the luggage rack");
+        item(LostService.Kind.LOST, LostService.Category.BAG, "western", "andheri", 7, "Blue lunch bag with a steel tiffin");
+        item(LostService.Kind.FOUND, LostService.Category.DOCUMENTS, "central", "thane", null, "College ID card");
     }
 
     /** Empties everything people wrote. The network and the timetable stay. */
