@@ -1,9 +1,8 @@
-import type { Me, Station } from '../shared/api';
+import type { Me } from '../shared/api';
 import { Badges } from '../community/Badges';
 import { Leaders } from '../community/Leaders';
 import { Icon } from '../shared/icons';
 import { REPORT_TYPES, ago } from '../shared/text';
-import { MyReports } from './MyReports';
 
 /** Matches established-weight in the server config: from here on, a voice is no longer "new". */
 const ESTABLISHED = 10;
@@ -27,28 +26,22 @@ function Dial({ score }: { score: number }) {
 
 type Props = {
   me: Me | null;
-  stations: Station[];
+  nameOf: (stationId: string) => string;
   revision: number;
   act: (action: () => Promise<string>) => Promise<void>;
   onSignIn: () => void;
-  onSignOut: () => void;
 };
 
-export function Profile({ me, stations, revision, act, onSignIn, onSignOut }: Props) {
+export function TrustPanel({ me, nameOf, revision, act, onSignIn }: Props) {
   const [name, meaning] = me ? level(me) : [];
-  const nameOf = (id: string) => stations.find((station) => station.id === id)?.name ?? id;
   return (
     <>
+      {me && <h2>Your trust score</h2>}
       {me ? (
-        <section className="score">
-          <h2>{me.nickname ?? me.handle}</h2>
+        <section className="score" aria-label="Trust score">
           <Dial score={me.trustScore} />
-          <h3>{name}</h3>
+          <h2>{name}</h2>
           <p>{meaning}</p>
-          <p className="meta">{me.nickname
-            ? 'Others see this name on the leaderboard, and with your trust level and badges on your reports.'
-            : 'Only you see this account name. On your reports, others see "A commuter", your trust level and your badges.'}</p>
-          <button className="link" onClick={onSignOut}>Sign out</button>
         </section>
       ) : (
         <section className="score">
@@ -78,7 +71,6 @@ export function Profile({ me, stations, revision, act, onSignIn, onSignOut }: Pr
         </section>
       )}
       {me && <Badges revision={revision} />}
-      {me && <MyReports nameOf={nameOf} revision={revision} />}
       <Leaders signedIn={me !== null} revision={revision} act={act} />
       <h2>How trust works</h2>
       <ul className="rules">

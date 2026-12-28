@@ -173,6 +173,11 @@ main { margin-top: 12px; }
 .reporter ul { display: flex; flex-wrap: wrap; gap: 4px 12px; width: 100%; font-size: 0.85rem; }
 .history small { display: block; color: var(--muted); }
 .history li > :last-child { flex: none; max-width: 40%; text-align: right; font-weight: 600; }
+.counts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.counts div { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 10px 12px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
+.counts div:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+.counts dt { color: var(--muted); font-size: 0.85rem; line-height: 1.25; }
+.counts dd { margin: 0; font-size: 1.5rem; font-weight: 700; line-height: 1.2; }
 .history + .meta { margin-top: 8px; }
 .history .up { color: var(--good); }
 .history .down { color: var(--bad); }
