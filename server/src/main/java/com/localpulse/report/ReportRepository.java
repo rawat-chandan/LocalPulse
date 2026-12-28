@@ -16,6 +16,8 @@ interface ReportRepository extends JpaRepository<Report, UUID> {
     record Topic(String stationId, ReportType type) {
     }
 
+    List<Report> findTop20ByAuthorIdOrderByCreatedAtDesc(UUID authorId);
+
     @Query("select new com.localpulse.report.ReportRepository$Topic(r.stationId, r.type) from Report r where r.id = :id")
     Optional<Topic> findTopic(UUID id);
 

@@ -7,11 +7,11 @@ import { Icon } from './shared/icons';
 import { Lost } from './lost/Lost';
 import { StationOptions } from './network/StationOptions';
 import { LineMap } from './network/LineMap';
+import { Profile } from './profile/Profile';
 import { ReportForm } from './reports/ReportForm';
 import { SignIn } from './auth/SignIn';
 import { SosBanner, SosDialog } from './sos/Sos';
 import { Trains } from './crowd/Trains';
-import { TrustPanel } from './trust/TrustPanel';
 import { WaterCard } from './water/WaterCard';
 import { OfflineBar } from './offline/OfflineBar';
 import { forgetSaved } from './offline/status';
@@ -22,9 +22,9 @@ import { LastTrainBanner, LastTrains } from './lasttrain/LastTrains';
 import { useLastTrain } from './lasttrain/reminder';
 import { NOT_COUNTED, NO_LOCATION } from './shared/text';
 
-const TABS = [['reports', 'Updates', 'pulse'], ['trains', 'Trains', 'train'], ['station', 'Station', 'sign'], ['lost', 'Lost', 'bag'], ['trust', 'Trust', 'shield']] as const;
+const TABS = [['reports', 'Updates', 'pulse'], ['trains', 'Trains', 'train'], ['station', 'Station', 'sign'], ['lost', 'Lost', 'bag'], ['profile', 'Profile', 'person']] as const;
 
-type Tab = 'reports' | 'trains' | 'station' | 'lost' | 'trust';
+type Tab = 'reports' | 'trains' | 'station' | 'lost' | 'profile';
 
 const DRY: LineWater = { spots: [], mayStop: [] };
 
@@ -217,9 +217,9 @@ export function App() {
         <strong className="brand"><Icon name="pulse" /> LocalPulse</strong>
         <button className="sos-button" onClick={() => setDialog('sos')}>SOS</button>
         {me ? (
-          <button className="chip" onClick={() => setTab('trust')}><Icon name="shield" /> Trust {me.trustScore}</button>
+          <button className="chip" onClick={() => setTab('profile')}><Icon name="person" /> Profile</button>
         ) : session.get() ? (
-          // The trust score is not saved on the phone, so without network it is not known.
+          // The profile is not saved on the phone, so without network there is nothing to open.
           <span className="chip">Signed in</span>
         ) : (
           <button className="chip" disabled={!ready} onClick={() => setDialog('sign-in')}>Sign in</button>
@@ -343,9 +343,10 @@ export function App() {
             <Lost key={lineId} line={line} stationId={stationId} signedIn={signedIn} revision={revision} act={act}
               onSignIn={() => setDialog('sign-in')} />
           )}
-          {tab === 'trust' && (
-            <TrustPanel
+          {tab === 'profile' && (
+            <Profile
               me={me}
+              stations={lines.flatMap((item) => item.stations)}
               revision={revision}
               act={act}
               onSignIn={() => setDialog('sign-in')}

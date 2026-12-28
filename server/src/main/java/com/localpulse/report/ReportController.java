@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/reports")
+@RequestMapping("/api")
 class ReportController {
 
     private final ReportService reports;
@@ -32,33 +32,38 @@ class ReportController {
     record VoteRequest(@NotNull Stance stance, @Valid Position position) {
     }
 
-    @GetMapping
+    @GetMapping("/me/reports")
+    List<ReportView> mine(@AuthenticationPrincipal Jwt jwt) {
+        return reports.by(userId(jwt));
+    }
+
+    @GetMapping("/reports")
     List<ReportView> feed(@RequestParam String line, @RequestParam(required = false) String station,
             @AuthenticationPrincipal Jwt jwt) {
         return reports.feed(line, station, jwt == null ? null : userId(jwt));
     }
 
-    @GetMapping("/{id}/why")
+    @GetMapping("/reports/{id}/why")
     Explanation why(@PathVariable UUID id) {
         return reports.explain(id);
     }
 
-    @PostMapping
+    @PostMapping("/reports")
     ReportView submit(@Valid @RequestBody NewReport body, @AuthenticationPrincipal Jwt jwt) {
         return reports.submit(userId(jwt), body);
     }
 
-    @PostMapping("/{id}/votes")
+    @PostMapping("/reports/{id}/votes")
     ReportView vote(@PathVariable UUID id, @Valid @RequestBody VoteRequest body, @AuthenticationPrincipal Jwt jwt) {
         return reports.vote(userId(jwt), id, body.stance(), body.position());
     }
 
-    @PostMapping("/{id}/edit")
+    @PostMapping("/reports/{id}/edit")
     ReportView edit(@PathVariable UUID id, @Valid @RequestBody ReportEdit body, @AuthenticationPrincipal Jwt jwt) {
         return reports.edit(userId(jwt), id, body);
     }
 
-    @PostMapping("/{id}/delete")
+    @PostMapping("/reports/{id}/delete")
     void delete(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
         reports.delete(userId(jwt), id);
     }

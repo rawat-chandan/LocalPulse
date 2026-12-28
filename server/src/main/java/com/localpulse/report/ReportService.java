@@ -240,6 +240,20 @@ public class ReportService {
                 .toList();
     }
 
+    /** What this person reported, closed reports included, the latest first. */
+    @Transactional(readOnly = true)
+    public List<ReportView> by(UUID userId) {
+        Instant now = clock.instant();
+        List<Report> own = reports.findTop20ByAuthorIdOrderByCreatedAtDesc(userId);
+        Map<UUID, List<Evidence>> byReport = evidence.findByReportIdIn(own.stream().map(Report::getId).toList())
+                .stream().collect(Collectors.groupingBy(Evidence::getReportId));
+        Map<UUID, ReportView.Train> trains = trains(own);
+        return own.stream()
+                .map(report -> ReportView.of(report, byReport.getOrDefault(report.getId(), List.of()), userId, now,
+                        trains.get(report.getId())))
+                .toList();
+    }
+
     /** Shows how the current result came about. Counts and weights only, never who said what. */
     @Transactional(readOnly = true)
     public Explanation explain(UUID reportId) {

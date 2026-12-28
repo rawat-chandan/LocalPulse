@@ -33,6 +33,7 @@ export type Report = {
   suspicious: boolean;
   scheduleCheck: 'CONSISTENT' | 'CONTRADICTED' | 'NOT_APPLICABLE';
   createdAt: string;
+  expiresAt: string;
   mine: { stance: Stance; counted: boolean; locationCheck: LocationResult } | null;
   train: { destination: string; due: number } | null;
   /** Set on your own reports only. */
@@ -160,10 +161,12 @@ export type SosAlert = {
 };
 export type Me = {
   handle: string;
+  /** The name they chose to show others, if any. */
+  nickname: string | null;
   moderator: boolean;
   trustScore: number;
   established: boolean;
-  history: { reportId: string; outcome: 'CORRECT' | 'WRONG'; amount: number; at: string }[];
+  history: { reportId: string; outcome: 'CORRECT' | 'WRONG'; amount: number; at: string; before: number; after: number; type: ReportType | null; stationId: string | null }[];
 };
 
 /** Empty when the API is on the same site as this page. */
@@ -261,6 +264,7 @@ export const api = {
   requestOtp: (phone: string) => call<{ sent: boolean; demoCode?: string }>('/api/auth/otp', { phone }),
   guest: () => call<{ token: string }>('/api/auth/guest', {}),
   verifyOtp: (phone: string, code: string) => call<{ token: string }>('/api/auth/verify', { phone, code }),
+  myReports: () => call<Report[]>('/api/me/reports'),
   badges: () => call<BadgeProgress[]>('/api/me/badges'),
   leaderboard: () => call<Leaderboard>('/api/leaderboard'),
   setNickname: (nickname: string | null) => call<Leaderboard>('/api/me/nickname', { nickname }),
