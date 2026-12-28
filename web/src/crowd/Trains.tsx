@@ -124,7 +124,7 @@ export function Trains({ lineId, stations, stationId, departures, forecasts, rev
                 aria-label={`Coach ${item.position} ${KIND[item.kind]}: ${describe(item)}`}
                 onClick={() => setCoach(item.position)}
               >
-                <span className="fill" style={{ height: `${((item.level ?? 0) / 4) * 100}%` }} />
+                <span className={item.level === null ? 'fill' : 'fill on'} />
                 <b>{item.position}</b>
                 <small>{KIND[item.kind]}</small>
               </button>

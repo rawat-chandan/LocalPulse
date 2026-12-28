@@ -10,10 +10,11 @@
   --good: light-dark(#1b7a43, #5fc88a);
   --bad: light-dark(#b3261e, #ff8a80);
   --water: light-dark(#1769c2, #6db3f8);
-  --l1: light-dark(#7cc59a, #2f7d52);
-  --l2: light-dark(#e9d36b, #8a7618);
-  --l3: light-dark(#eda15a, #a85a16);
-  --l4: light-dark(#e0705f, #a83a2c);
+  /* Signal colours, the same by day and night. Black text on the first three, white on red. */
+  --l1: #2bb673;
+  --l2: #ffd60a;
+  --l3: #ff8c1a;
+  --l4: #c9182b;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 Mukta, system-ui, sans-serif; }
@@ -138,10 +139,14 @@ main { margin-top: 12px; }
 .coach:last-child { border-top-right-radius: 16px; }
 .coach.best { border: 2px solid var(--good); }
 .coach[aria-pressed='true'] { outline: 3px solid var(--text); outline-offset: 0; z-index: 1; }
-.coach .fill { position: absolute; inset: auto 0 0; transition: height 0.5s; }
+.coach .fill { position: absolute; inset: 0; transition: background 0.5s; }
 .coach b, .coach small { position: relative; }
 .coach small { font-size: 0.75rem; writing-mode: vertical-rl; }
-.coach.unsure .fill { opacity: 0.35; }
+.coach:has(.fill.on) { color: var(--ink); }
+.coach.level-4:not(.unsure) { color: #fff; }
+/* Only new accounts said so: striped, so it is not taken for a sure answer. */
+.coach.unsure .fill { mask: repeating-linear-gradient(135deg, #000 0 4px, #0005 4px 9px); }
+.coach.unsure.level-4 { color: var(--text); }
 .level-1 .fill, i.level-1 { background: var(--l1); }
 .level-2 .fill, i.level-2 { background: var(--l2); }
 .level-3 .fill, i.level-3 { background: var(--l3); }
