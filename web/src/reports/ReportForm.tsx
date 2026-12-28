@@ -131,7 +131,7 @@ export function ReportForm({ station, departures, onStation, onClose, onSubmit }
           </label>
         )}
         <label>
-          Details, optional
+          Details (optional)
           <textarea maxLength={280} rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
         </label>
         <button className="primary" disabled={busy}>{busy ? 'Checking your location' : 'Send report'}</button>
