@@ -21,7 +21,7 @@ export function FirstThere({ lineId, from, to, toName, revision, picked, onPick 
   }, [lineId, from, to, revision]);
 
   if (!options) return null;
-  if (options.length === 0) return <p className="meta">No more trains to {toName} in the sample timetable soon.</p>;
+  if (options.length === 0) return <p className="meta">No direct train to {toName} soon in the sample timetable. You may have to change trains.</p>;
   const [best, second] = options;
   const ahead = second ? second.arrives - best.arrives : 0;
 

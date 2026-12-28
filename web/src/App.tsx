@@ -5,6 +5,7 @@ import { Board } from './network/Board';
 import { Feed } from './reports/Feed';
 import { Icon } from './shared/icons';
 import { Lost } from './lost/Lost';
+import { StationOptions } from './network/StationOptions';
 import { LineMap } from './network/LineMap';
 import { ReportForm } from './reports/ReportForm';
 import { SignIn } from './auth/SignIn';
@@ -266,7 +267,7 @@ export function App() {
               <span className="sr">Station</span>
               <span lang="mr">{station?.nameMr ?? '\u00a0'}</span>
               <select value={stationId} onChange={(event) => pickStation(event.target.value)}>
-                {line?.stations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                {line && <StationOptions line={line} />}
               </select>
             </label>
             <button onClick={findNearest}><Icon name="near" /> Near me</button>
@@ -302,10 +303,10 @@ export function App() {
               })}
             />
           )}
-          {tab === 'trains' && station && (
+          {tab === 'trains' && line && station && (
             <Trains
               lineId={lineId}
-              stations={line?.stations ?? []}
+              line={line}
               stationId={stationId}
               departures={departures}
               forecasts={forecasts}

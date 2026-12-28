@@ -26,7 +26,7 @@ export function LastTrains({ line, station, reminder, onRemind }: Props) {
 
   if (trains.length === 0) return null;
   const isSet = (train: Departure) =>
-    reminder?.lineId === line.id && reminder.stationId === station.id && reminder.direction === train.direction;
+    reminder?.lineId === line.id && reminder.stationId === station.id && reminder.destination === train.destination;
 
   const toggle = async (train: Departure) => {
     if (isSet(train)) return onRemind(null);

@@ -82,6 +82,23 @@ class JourneyTest extends IntegrationTest {
         assertThatThrownBy(() -> journeys.options("western", "dadar", "dadar")).isInstanceOf(ResponseStatusException.class);
     }
 
+    @Test
+    void trainsRunToTheBranchesAndNotFromOneToAnother() {
+        assertThat(journeys.options("western", "dadar", "palghar")).isNotEmpty();
+        assertThat(journeys.options("central", "dadar", "kasara")).isNotEmpty();
+        assertThat(journeys.options("central", "khopoli", "kalyan")).isNotEmpty();
+        assertThat(journeys.options("harbour", "csmt", "goregaon")).isNotEmpty();
+        assertThat(journeys.options("central", "kasara", "khopoli")).isEmpty();
+        assertThat(network.line("central").routes()).extracting(route -> route.getLast().id())
+                .containsExactly("kasara", "khopoli");
+        // Every train passes its stops in time order.
+        assertThat(jdbc.sql("""
+                select count(*) from service_stop a join service_stop b on b.service_id = a.service_id and b.seq = a.seq + 1
+                where b.minute <= a.minute
+                """).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select max(minute) from service_stop").query(Integer.class).single()).isLessThan(1620);
+    }
+
     private void late(String train, int minutes) {
         reports.submit(trustedUser(), about(ReportType.DELAY, train, minutes));
         reports.submit(trustedUser(), about(ReportType.DELAY, train, minutes));

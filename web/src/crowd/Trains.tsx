@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
-import { api, type Coach, type Departure, type Forecasts, type Station, type Suggestion, type TrainCrowd } from '../shared/api';
+import { api, type Coach, type Departure, type Forecasts, type Line, type Station, type Suggestion, type TrainCrowd } from '../shared/api';
 import { Icon } from '../shared/icons';
 import { DelayCard } from '../delay/DelayCard';
 import { AcTrains } from '../ac/AcTrains';
 import { FirstThere } from '../journey/FirstThere';
 import { CoachFinder } from './CoachFinder';
+import { sameRoute } from '../network/branches';
+import { StationOptions } from '../network/StationOptions';
 import { LEVELS, clock, mumbaiMinute } from '../shared/text';
 
 const DESTINATION = 'localpulse.destination';
 
 type Props = {
   lineId: string;
-  stations: Station[];
+  line: Line;
   stationId: string;
   departures: Departure[];
   forecasts: Forecasts | null;
@@ -29,10 +31,12 @@ const describe = (coach: Coach) =>
 /** Stations are listed from the city outwards, and UP trains run towards the city. */
 function goesTo(train: Departure, stations: Station[], from: string, to: string) {
   const [here, there] = [from, to].map((id) => stations.findIndex((station) => station.id === id));
-  return there >= 0 && here !== there && (train.direction === 'UP') === (there < here);
+  return there >= 0 && here >= 0 && here !== there && sameRoute(stations[here], stations[there]) && (train.direction === 'UP') === (there < here);
 }
 
-export function Trains({ lineId, stations, stationId, departures, forecasts, revision, picked, onPick, onReading }: Props) {
+export function Trains({ lineId, line, stationId, departures, forecasts, revision, picked, onPick, onReading }: Props) {
+  const { stations } = line;
+  const here = stations.find((station) => station.id === stationId);
   const [crowd, setCrowd] = useState<TrainCrowd | null>(null);
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [saved, setSaved] = useState(() => localStorage.getItem(DESTINATION) ?? '');
@@ -52,7 +56,7 @@ export function Trains({ lineId, stations, stationId, departures, forecasts, rev
     };
   }, [serviceId, revision]);
 
-  const destination = stations.find((station) => station.id === saved && station.id !== stationId);
+  const destination = stations.find((station) => station.id === saved && station.id !== stationId && here && sameRoute(here, station));
 
   const filter = (
     <div className="chips two" role="group" aria-label="Which trains">
@@ -84,7 +88,7 @@ export function Trains({ lineId, stations, stationId, departures, forecasts, rev
         Where are you going?
         <select value={destination?.id ?? ''} onChange={(event) => { setSaved(event.target.value); localStorage.setItem(DESTINATION, event.target.value); }}>
           <option value="">Pick a station to find your train and coach</option>
-          {stations.filter((station) => station.id !== stationId).map((station) => <option key={station.id} value={station.id}>{station.name}</option>)}
+          <StationOptions line={line} only={(station) => station.id !== stationId && here !== undefined && sameRoute(here, station)} />
         </select>
       </label>
 

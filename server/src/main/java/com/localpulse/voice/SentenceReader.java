@@ -194,7 +194,8 @@ final class SentenceReader {
             case "bandra" -> List.of(english, station.nameMr(), "बांद्रा");
             case "thane" -> List.of(english, station.nameMr(), "थाने");
             case "sewri" -> List.of(english, station.nameMr(), "सेवरी");
-            default -> List.of(english, station.nameMr());
+            default -> station.nameHi() == null ? List.of(english, station.nameMr())
+                    : List.of(english, station.nameMr(), station.nameHi());
         };
     }
 

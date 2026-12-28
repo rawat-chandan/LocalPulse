@@ -1,10 +1,9 @@
 package com.localpulse.boarding;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
-import com.localpulse.common.ApiException;
 import com.localpulse.network.NetworkService;
-import com.localpulse.network.Station;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -45,8 +44,7 @@ public class ReservedCoaches {
 
     @Transactional(readOnly = true)
     public PlatformGuide at(String lineId, String stationId) {
-        List<Station> stations = network.lines().stream().filter(line -> line.id().equals(lineId)).findFirst()
-                .orElseThrow(() -> ApiException.notFound("Unknown line: " + lineId)).stations();
+        NetworkService.Line line = network.line(lineId);
         network.requireOnLine(lineId, stationId);
         List<BoardingService.Exit> exits = jdbc.sql("select id, name, coach from station_exit where station_id = ? order by coach")
                 .param(stationId).query(BoardingService.Exit.class).list();
@@ -59,6 +57,9 @@ public class ReservedCoaches {
                                              order by abs(coach - r.coach), coach limit 1) e
                 order by r.coach
                 """).param("cars", CARS).param("station", stationId).query(Spot.class).list();
-        return new PlatformGuide(CARS, stations.getFirst().name(), stations.getLast().name(), exits, spots);
+        // Before a fork, trains to both branches leave from here.
+        String farEnd = line.routes().stream().filter(route -> route.stream().anyMatch(stop -> stop.id().equals(stationId)))
+                .map(route -> route.getLast().name()).collect(Collectors.joining(" or "));
+        return new PlatformGuide(CARS, line.stations().getFirst().name(), farEnd, exits, spots);
     }
 }

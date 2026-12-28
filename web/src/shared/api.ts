@@ -1,6 +1,7 @@
 import { sawAnswer, sawNoNetwork } from '../offline/status';
 
-export type Station = { id: string; name: string; nameMr: string; lat: number; lon: number };
+/** `branch` is null on the stretch that all trains of the line share. */
+export type Station = { id: string; name: string; nameMr: string; lat: number; lon: number; branch: string | null };
 export type Line = { id: string; name: string; color: string; stations: Station[] };
 export type Departure = { serviceId: string; direction: 'UP' | 'DOWN'; destination: string; cars: number; fast: boolean; ac: boolean; minute: number };
 export type Position = { lat: number; lon: number; accuracyM: number };

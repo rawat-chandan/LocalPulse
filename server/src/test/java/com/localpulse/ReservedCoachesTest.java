@@ -24,12 +24,14 @@ class ReservedCoachesTest extends IntegrationTest {
             assertThat(spot.walk()).isEqualTo(closest);
         });
         assertThat(guide.cityEnd()).isEqualTo("Churchgate");
-        assertThat(guide.farEnd()).isEqualTo("Virar");
+        assertThat(guide.farEnd()).isEqualTo("Dahanu Road");
     }
 
     @Test
     void theEndsFollowTheLine() {
         assertThat(reserved.at("central", "dadar").cityEnd()).isEqualTo("CSMT");
+        assertThat(reserved.at("central", "dadar").farEnd()).isEqualTo("Kasara or Khopoli");
+        assertThat(reserved.at("central", "karjat").farEnd()).isEqualTo("Khopoli");
         assertThatThrownBy(() -> reserved.at("harbour", "virar")).isInstanceOf(ResponseStatusException.class);
     }
 }

@@ -100,13 +100,13 @@ class HttpTest extends IntegrationTest {
     }
 
     @Test
-    void lastTrainsLeaveInEachDirection() throws Exception {
-        assertThat(network.lastTrains("western", "dadar")).extracting(train -> train.direction())
-                .containsExactlyInAnyOrder("UP", "DOWN");
+    void lastTrainsLeaveToEachEnd() throws Exception {
+        assertThat(network.lastTrains("western", "dadar")).extracting(train -> train.destination())
+                .containsExactlyInAnyOrder("Churchgate", "Virar", "Dahanu Road");
         assertThat(network.lastTrains("western", "dadar")).allSatisfy(last ->
                 assertThat(network.departures("western", "dadar", last.minute() + 1, 50))
-                        .noneMatch(train -> train.direction().equals(last.direction())));
-        assertThat(network.lastTrains("western", "virar")).hasSize(1);
+                        .noneMatch(train -> train.destination().equals(last.destination())));
+        assertThat(network.lastTrains("western", "dahanu-road")).hasSize(1);
         mvc.perform(get("/api/stations/dadar/last-trains?line=western")).andExpect(status().isOk());
     }
 
