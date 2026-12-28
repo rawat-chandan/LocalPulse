@@ -9,4 +9,4 @@ ENV MODEL_DIR=/model
 # The first model learns from made-up data, so there is something to serve before real data exists.
 RUN python -m localpulse_ml.training
 EXPOSE 8000
-CMD ["uvicorn", "localpulse_ml.service:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "exec uvicorn localpulse_ml.service:app --host 0.0.0.0 --port ${PORT:-8000}"]

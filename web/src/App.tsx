@@ -49,6 +49,7 @@ export function App() {
   const [dialog, setDialog] = useState<'sign-in' | 'report' | 'sos' | null>(null);
   const [alerts, setAlerts] = useState<SosAlert[]>([]);
   const [message, setMessage] = useState('');
+  const [waking, setWaking] = useState(false);
   const [revision, setRevision] = useState(0);
 
   const lastTrain = useLastTrain();
@@ -74,10 +75,31 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    api.config().then((config) => { setDemo(config.demo); setGuests(config.guests); }).catch(loadFailed);
-    api.lines().then(setLines).catch(loadFailed);
-    loadMe();
-  }, [loadFailed, loadMe]);
+    let retry: ReturnType<typeof setTimeout>;
+    let stopped = false;
+    const slow = setTimeout(() => setWaking(true), 4000);
+    // A free server sleeps when nobody uses it, so the first answer can take a minute or two.
+    const start = async () => {
+      try {
+        const [config, network] = await Promise.all([api.config(), api.lines()]);
+        if (stopped) return;
+        clearTimeout(slow);
+        setWaking(false);
+        setDemo(config.demo);
+        setGuests(config.guests);
+        setLines(network);
+        loadMe();
+      } catch {
+        if (!stopped) retry = setTimeout(start, 5000);
+      }
+    };
+    void start();
+    return () => {
+      stopped = true;
+      clearTimeout(slow);
+      clearTimeout(retry);
+    };
+  }, [loadMe]);
 
   useEffect(() => {
     if (!line) return;
@@ -96,7 +118,9 @@ export function App() {
     };
   }, [line, station, lineId, stationId, revision, loadFailed]);
 
+  const ready = line !== undefined;
   useEffect(() => {
+    if (!ready) return;
     const stream = new EventSource(`${API}/api/stream?line=${lineId}`);
     const refresh = () => setRevision((value) => value + 1);
     stream.addEventListener('report', refresh);
@@ -111,7 +135,7 @@ export function App() {
       stream.close();
       clearInterval(timer);
     };
-  }, [lineId]);
+  }, [lineId, ready]);
 
   const refreshAll = useCallback(() => {
     setRevision((value) => value + 1);
@@ -194,11 +218,13 @@ export function App() {
           // The trust score is not saved on the phone, so without network it is not known.
           <span className="chip">Signed in</span>
         ) : (
-          <button className="chip" onClick={() => setDialog('sign-in')}>Sign in</button>
+          <button className="chip" disabled={!ready} onClick={() => setDialog('sign-in')}>Sign in</button>
         )}
       </header>
 
-      <OfflineBar waiting={outbox.waiting} />
+      {waking && navigator.onLine
+        ? <p className="waking" role="status"><b>Waking up the server.</b> It sleeps when nobody uses it. This can take two minutes, and the page fills in by itself.</p>
+        : <OfflineBar waiting={outbox.waiting} />}
 
       <SosBanner
         alerts={alerts}
@@ -217,7 +243,7 @@ export function App() {
       {station && <PlatformAlert lineId={lineId} stationId={stationId} stationName={station.name} revision={revision} />}
       {lastTrain.due && <LastTrainBanner reminder={lastTrain.due} onClose={lastTrain.dismiss} />}
 
-      <div className="layout">
+      <div className="layout" hidden={!ready}>
         <div className="place">
           <nav className="lines" aria-label="Line">
             {lines.map((item) => (
@@ -331,7 +357,7 @@ export function App() {
         <button className="report-button" onClick={startReport}><Icon name="plus" />Report</button>
       </nav>
 
-      {dialog === 'sign-in' && (
+      {dialog === 'sign-in' && ready && (
         <SignIn
           guests={guests}
           onClose={() => setDialog(null)}

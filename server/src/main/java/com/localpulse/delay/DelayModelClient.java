@@ -39,7 +39,11 @@ class DelayModelClient {
                 .connectTimeout(properties.timeout()).build());
         factory.setReadTimeout(properties.timeout());
         String url = properties.url() == null || properties.url().isBlank() ? "http://unset.invalid" : properties.url();
-        this.http = RestClient.builder().baseUrl(url).requestFactory(factory).build();
+        RestClient.Builder builder = RestClient.builder().baseUrl(url).requestFactory(factory);
+        if (properties.key() != null && !properties.key().isBlank()) {
+            builder.defaultHeader("X-Model-Key", properties.key());
+        }
+        this.http = builder.build();
     }
 
     Answer predict(List<Train> trains) {

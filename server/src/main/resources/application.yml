@@ -20,6 +20,9 @@ spring:
     problemdetails:
       enabled: true
 
+server:
+  port: ${PORT:8080}
+
 management:
   endpoints:
     web:
@@ -58,7 +61,8 @@ localpulse:
     settle-threshold: 1.0
   delay:
     url: ${DELAY_MODEL_URL:}
-    timeout: 800ms
+    key: ${DELAY_MODEL_KEY:}
+    timeout: ${DELAY_MODEL_TIMEOUT:800ms}
     cache: 2m
     retry: 30s
 
