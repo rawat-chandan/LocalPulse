@@ -64,11 +64,21 @@ export function Trains({ lineId, line, stationId, departures, forecasts, revisio
       <button aria-pressed={acOnly} onClick={() => setAcOnly(true)}>AC trains only</button>
     </div>
   );
+  const picker = (
+    <label className="field">
+      Where are you going?
+      <select value={destination?.id ?? ''} onChange={(event) => { setSaved(event.target.value); localStorage.setItem(DESTINATION, event.target.value); }}>
+        <option value="">Pick a station to find your train and coach</option>
+        <StationOptions line={line} only={(station) => station.id !== stationId && here !== undefined && sameRoute(here, station)} />
+      </select>
+    </label>
+  );
   if (acOnly) {
     return (
       <>
         {filter}
-        <AcTrains lineId={lineId} stationId={stationId} revision={revision}
+        {picker}
+        <AcTrains lineId={lineId} stationId={stationId} to={destination} revision={revision}
           stationName={stations.find((station) => station.id === stationId)?.name ?? ''}
           canPick={(id) => departures.some((train) => train.serviceId === id)}
           onPick={(id) => { onPick(id); setCoach(null); setAcOnly(false); }} />
@@ -84,13 +94,7 @@ export function Trains({ lineId, line, stationId, departures, forecasts, revisio
   return (
     <>
       {filter}
-      <label className="field">
-        Where are you going?
-        <select value={destination?.id ?? ''} onChange={(event) => { setSaved(event.target.value); localStorage.setItem(DESTINATION, event.target.value); }}>
-          <option value="">Pick a station to find your train and coach</option>
-          <StationOptions line={line} only={(station) => station.id !== stationId && here !== undefined && sameRoute(here, station)} />
-        </select>
-      </label>
+      {picker}
 
       {destination && (
         <FirstThere key={`${lineId} ${stationId} ${destination.id}`} lineId={lineId} from={stationId} to={destination.id}

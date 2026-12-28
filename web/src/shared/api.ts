@@ -100,6 +100,8 @@ export type AcTrain = {
   minute: number;
   state: 'ON_TIME' | 'LATE' | 'CANCELLED' | 'UNKNOWN';
   late: number | null;
+  /** Only when a destination was given. */
+  arrives: number | null;
   seenAt: string | null;
   at: string | null;
 };
@@ -252,7 +254,8 @@ export const api = {
   queue: (station: string) => call<Queue>(`/api/stations/${station}/queue`),
   addQueue: (station: string, level: number, position: Position) => call<Queue>(`/api/stations/${station}/queue`, { level, position }),
   journeys: (line: string, from: string, to: string) => call<JourneyOption[]>(`/api/journeys?${new URLSearchParams({ line, from, to })}`),
-  acTrains: (line: string, station: string) => call<AcTrain[]>(`/api/stations/${station}/ac-trains?line=${line}`),
+  acTrains: (line: string, station: string, to?: string) =>
+    call<AcTrain[]>(`/api/stations/${station}/ac-trains?${new URLSearchParams({ line, ...(to && { to }) })}`),
   platformChanges: (line: string, station: string) => call<PlatformChange[]>(`/api/stations/${station}/platform-changes?line=${line}`),
   addCrowd: (body: object) => call<TrainCrowd>('/api/crowd', body),
   requestOtp: (phone: string) => call<{ sent: boolean; demoCode?: string }>('/api/auth/otp', { phone }),
